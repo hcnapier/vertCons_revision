@@ -48,6 +48,15 @@ loss <- inner_join(lossPval_long, lossEnr_long)
 gain <- inner_join(combNodeEnr_long, combNodePval_long)
 gain$nodeName <- as.factor(gain$nodeName)
 loss$nodeName <- as.factor(loss$nodeName)
+### Adjusted losses ----
+lossAdj <- loss
+for(i in 1:length(lossAdj)){
+  adjNode <- as.integer(lossAdj$nodeName[i]) + 1
+  adjMYA <- lossNode_MYA$MYA[which(lossNode_MYA$nodeName == adjNode)]
+  lossAdj$nodeName[i] <- as.factor(adjNode)
+  lossAdj$MYA[i] <- adjMYA
+}
+### ----
 gain$MYA <- as.integer(gain$MYA)
 loss$MYA <- as.integer(loss$MYA)
 gainLoss <- full_join(gain, loss)
@@ -269,8 +278,8 @@ placentaGainLossCorr <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich)) +
         axis.text.y = element_text(face = "bold", size = 10), 
         legend.title = element_text(face = "bold", size = 10), 
         legend.text = element_text(face = "bold", size = 9)) + 
-  labs(x = "pCRE Gain Enrichment Score", 
-        y = "pCRE Loss Enrichment Score")
+  labs(x = "pCRE Gain Rate Score", 
+        y = "pCRE Loss Rate Score")
   placentaGainLossCorr
 setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/gainLossCorrPlots")
 ggsave("placentaGainLossCorr.png", placentaGainLossCorr, width = 6.7, height = 4, bg = "transparent")
@@ -318,13 +327,15 @@ placentaTurnMag_add <- ggplot(data = recentPlacentaPts, aes(y = avg_turnMag_add,
                        labels = placentaMYALegendKey$MYA,
                        name = "MYA") + 
   labs(x = "Placental Cell Type", 
-       y = "Turnover Magnitude") + 
+       y = "Turnover Magnitude Score") + 
   geom_signif(
     comparisons = list(c("Trophoblast", "Macrophage")), 
-    map_signif_level = TRUE, textsize = 6, color = "black") +
+    map_signif_level = TRUE, textsize = 6, color = "black", 
+    test.args = list(paired = TRUE)) +
   geom_signif(
     comparisons = list(c("Endothelial Cell", "Macrophage")), 
-    map_signif_level = TRUE, textsize = 4, y_position = 3.0, color = "black") +
+    map_signif_level = TRUE, textsize = 6, y_position = 3.0, color = "black", 
+    test.args = list(test = "wilcox.test", paired = TRUE)) +
   ylim(0, 5) + 
   theme(axis.title.x = element_text(face = "bold", size = 12), 
         axis.text.x = element_text(face = "bold", size = 10), 
