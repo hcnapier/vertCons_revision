@@ -63,7 +63,23 @@ neuronGroupBinom_loss_combNodes <- subsetAndBinomCellTypeList(cellTypeList = neu
                                                     MYA = MYA_losses, 
                                                     type = "loss")
 # Combine for plotting
-neuron_binom_loss_combNodes <- do.call(rbind, neuronGroupBinom_loss)
+neuron_binom_loss_combNodes <- do.call(rbind, neuronGroupBinom_loss_combNodes)
 setwd("~/Work/VertGenLab/Projects/vertCons/code/vertCons_revision/scripts/RScripts/rData")
 saveRDS(neuron_binom_loss_combNodes, "neuron_bionm_loss.rds")
+
+## 1.2 Innate immune -----
+immuneTypes <- c("macrophage", "microglia", "mast", "naturalkillert")
+innateImmuneGroupBinom_loss_combNodes <- subsetAndBinomCellTypeList(cellTypeList = immuneTypes, 
+                                                              fullDF = nLossLong_combNodes, 
+                                                              totalNodeRegions = totalNodeRegions_losses_combNodes,
+                                                              totalNodeLosses = totalNodeLosses_combNodes,
+                                                              nodeNames = nodeNames_losses, 
+                                                              groupName = "InnateImmune", 
+                                                              MYA = MYA_losses, 
+                                                              type = "loss")
+# Combine for plotting
+innateImmune_binom_loss_combNodes <- do.call(rbind, innateImmuneGroupBinom_loss_combNodes)
+setwd("~/Work/VertGenLab/Projects/vertCons/code/vertCons_revision/scripts/RScripts/rData")
+saveRDS(innateImmune_binom_loss_combNodes, "innateImmune_binom_loss_combNodes.rds")
+
 

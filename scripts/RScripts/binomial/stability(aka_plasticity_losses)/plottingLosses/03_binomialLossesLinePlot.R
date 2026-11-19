@@ -196,3 +196,65 @@ ggplot(innateImmune_binom_loss, aes(x = MYA, y = enrich, color = cellType)) +
        shape = paste0("p < ", 0.05)) + 
   theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 12))
 
+
+
+
+# Innate immune plot for fig 3 ----
+innateImmune_binom_loss_combNodes$MYA <- c(20,  30,  45,  75,  85,  87,  95, 100, 160, 180, 320, 350, 415, 430)
+innateImmune_binom_loss_combNodes$col <- NA
+for(currNode in innateImmune_binom_loss_combNodes$Node){
+  if(currNode == "comb1_3"){
+    innateImmune_binom_loss_combNodes$col[which(innateImmune_binom_loss_combNodes$Node == currNode)] <- zissou_15[15]
+  }else{
+    innateImmune_binom_loss_combNodes$col[which(innateImmune_binom_loss_combNodes$Node == currNode)] <- zissou_15[18-as.numeric(currNode)]
+  }
+}
+immuneSubset <- innateImmune_binom_loss_combNodes %>%
+  filter(cellType %in% c("macrophage", "mast", "naturalkillert")) %>% 
+  arrange(cellType, desc(MYA))
+labels = c("macrophage" = "Macrophage, Adult", 
+           "mast" = "Mast Cell, Adult", 
+           "naturalkillert" = "Natural Killer T Cell, Adult")
+legend_df <- immuneSubset %>%
+  distinct(MYA, col) %>%
+  arrange(desc(MYA))
+innateImmune_subtype_lossPlot <- ggplot(immuneSubset, aes(x = MYA, y = enrich)) + 
+  geom_hline(yintercept = 1, linetype = "longdash") + 
+  geom_ribbon(aes(ymin = enrLowerCI, ymax = enrUpperCI, fill = "95% CI"), alpha = 0.8) +
+  scale_x_reverse() +
+  theme_light() +
+  geom_path(aes(group = cellType, color = col), linewidth = 2) + 
+  geom_point(aes(shape = sig, color = col), size = 3, stroke = 2) +
+  scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
+                     labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
+  scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
+  scale_y_continuous(breaks = seq(0.75, 1.25, by=0.5), limits=c(0.6,1.4)) + 
+  scale_color_discrete(labels = labels) +
+  scale_color_identity(guide = "legend",
+                       name = "MYA",
+                       breaks = legend_df$col,
+                       labels = legend_df$MYA) +
+  labs(title = "Regulatory Losses, Innate Immune Cells", 
+       x = "Million Years Ago (MYA)", 
+       y = "pCRE Loss Score", 
+       shape = paste0("p < ", 0.05)) + 
+  theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 16), 
+        axis.text.y = element_text(size = 15, face = "bold"), 
+        axis.text.x = element_text(size = 15, face = "bold"), 
+        axis.title.x = element_text(size = 15, face = "bold"), 
+        axis.title.y = element_text(size = 15, face = "bold"),
+        strip.text = element_text(face = "bold", color = "black", size = 15, hjust = 0.5),
+        #strip.background = element_rect(fill = "gray70", color = "white", linewidth = 1),
+        legend.position = "none")+ 
+  facet_wrap(~cellType, 
+             ncol = 1, 
+             labeller = as_labeller(labels)) 
+innateImmune_subtype_lossPlot
+
+save_fig3_panels <- function(p, file, panel_w = 5, panel_h = 1.25) {
+  g <- set_panel_size(p, width = unit(panel_w, "in"), height = unit(panel_h, "in"))
+  w <- convertWidth(sum(g$widths), "in", valueOnly = TRUE)
+  h <- convertHeight(sum(g$heights), "in", valueOnly = TRUE)
+  ggsave(file, g, width = w, height = h, bg = "transparent")
+}
+save_fig3_panels(innateImmune_subtype_lossPlot, "innateImmune_subtype_lossPlot.png")
