@@ -13,19 +13,19 @@ nLossMat <- nodeLosses %>%
     names_from = Node,   
     values_from = nSuccess 
   ) 
-toCombine <- c("1", "2", "3")
+toCombine <- c("0", "1", "2", "3")
 combinedNodes <- nLossMat[, toCombine, drop = FALSE]
-comb1_3 <- rowSums(combinedNodes)
+H_3 <- rowSums(combinedNodes)
 keep <- nLossMat[, !(colnames(nLossMat) %in% toCombine), drop = FALSE]
 keep <- as.data.frame(keep)
 rownames(keep) <- keep$CellType
 keep$CellType <- NULL
-nLossMat_combNodes <- cbind(comb1_3, keep)
+nLossMat_combNodes <- cbind(H_3, keep)
 nLossMat_combNodes <- as.matrix(nLossMat_combNodes)
 nLossLong_combNodes <- as.data.frame(as.table(nLossMat_combNodes))
 names(nLossLong_combNodes) <- c("CellType", "Node", "nLosses")
 nregions <- nodeLosses %>%
-  filter(Node == 1) %>%
+  dplyr::filter(Node == 1) %>%
   select(nRegions)
 nLossLong_combNodes$nRegions <- rep(nregions$nRegions, 14)
 nLossLong_combNodes$nSuccess <- nLossLong_combNodes$nLosses
@@ -50,7 +50,7 @@ saveRDS(totalNodeRegions_losses_combNodes, "totalNodeRegions_losses_combNodes.rd
 
 
 # 1.0 Binomial enrichment, comb nodes ----
-nodeNames_losses <- c("Nodecomb1_3", "Node4", "Node5", "Node6", "Node7", "Node8", "Node9", "Node10", "Node11", "Node12", "Node13", "Node14", "Node15", "Node16")
+nodeNames_losses <- c("H_3", "Node4", "Node5", "Node6", "Node7", "Node8", "Node9", "Node10", "Node11", "Node12", "Node13", "Node14", "Node15", "Node16")
 
 ## 1.1 Neurons ----
 neuronTypes <- c("excitatoryneuron", "inhibitoryneuron")

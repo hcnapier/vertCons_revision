@@ -49,13 +49,22 @@ gain <- inner_join(combNodeEnr_long, combNodePval_long)
 gain$nodeName <- as.factor(gain$nodeName)
 loss$nodeName <- as.factor(loss$nodeName)
 ### Adjusted losses ----
-lossAdj <- loss
-for(i in 1:length(lossAdj)){
-  adjNode <- as.integer(lossAdj$nodeName[i]) + 1
-  adjMYA <- lossNode_MYA$MYA[which(lossNode_MYA$nodeName == adjNode)]
-  lossAdj$nodeName[i] <- as.factor(adjNode)
-  lossAdj$MYA[i] <- adjMYA
-}
+# lossAdj <- loss
+# lossAdj$nodeName <- as.integer(lossAdj$nodeName)
+# for(i in 1:nrow(lossAdj)){
+#   node <- lossAdj$nodeName[i]
+#   adjNode <- node + 1
+#   print(adjNode)
+#   if(adjNode == 17){
+#     adjMYA <- 560
+#   }else{
+#     adjMYA <- lossNode_MYA$MYA[which(lossNode_MYA$nodeName == adjNode)]
+#   }
+#   lossAdj$nodeName[i] <- adjNode
+#   lossAdj$MYA[i] <- adjMYA
+# }
+# lossAdj$nodeName <- as.factor(lossAdj$nodeName)
+# loss <- lossAdj
 ### ----
 gain$MYA <- as.integer(gain$MYA)
 loss$MYA <- as.integer(loss$MYA)
@@ -254,6 +263,7 @@ legendKey <- placentaPts %>%
 
 placentaModel <- lm(gainEnrich ~ lossEnrich, data = placentaPts)
 adjR2 <- summary(placentaModel)$adj.r.squared
+summary(placentaModel)
 
 allModel <- lm(gainEnrich ~ lossEnrich, data = gainLoss)
 summary(allModel)
@@ -278,8 +288,8 @@ placentaGainLossCorr <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich)) +
         axis.text.y = element_text(face = "bold", size = 10), 
         legend.title = element_text(face = "bold", size = 10), 
         legend.text = element_text(face = "bold", size = 9)) + 
-  labs(x = "pCRE Gain Rate Score", 
-        y = "pCRE Loss Rate Score")
+  labs(x = "pCRE Gain Score", 
+        y = "pCRE Loss Score")
   placentaGainLossCorr
 setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/gainLossCorrPlots")
 ggsave("placentaGainLossCorr.png", placentaGainLossCorr, width = 6.7, height = 4, bg = "transparent")
@@ -349,5 +359,5 @@ setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/gainLossCor
 ggsave("placentaTurnMag_add.png", placentaTurnMag_add, width = 3.5, height = 4, bg = "transparent")
 
 
-
+wilcox.test()
   

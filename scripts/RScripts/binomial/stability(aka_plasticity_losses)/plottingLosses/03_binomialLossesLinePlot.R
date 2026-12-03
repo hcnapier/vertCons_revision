@@ -228,7 +228,7 @@ innateImmune_subtype_lossPlot <- ggplot(immuneSubset, aes(x = MYA, y = enrich)) 
   scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
                      labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
   scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
-  scale_y_continuous(breaks = seq(0.75, 1.25, by=0.5), limits=c(0.6,1.4)) + 
+  scale_y_continuous(breaks = seq(0, 55, by=1), limits=c(0,55)) + 
   scale_color_discrete(labels = labels) +
   scale_color_identity(guide = "legend",
                        name = "MYA",

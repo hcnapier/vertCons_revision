@@ -5,12 +5,14 @@
 
 # 0.0 Setup ----
 ## 0.1 Load packages ----
-require(dplyr)
 install.packages("pheatmap")
 require(pheatmap)
 require(tidyr)
 require(ggplot2)
 require(stringr)
+require(stats)
+require(dplyr)
+
 
 ## 0.2 Load data ----
 setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/data")
@@ -20,7 +22,7 @@ speciesLosses$X.1 <- NULL
 speciesLosses$X.2 <- NULL
 speciesLosses$X.3 <- NULL 
 speciesLosses$X <- NULL
-MYA_losses <- c(10, 15, 20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430)
+MYA_losses <- c(5, 10, 15, 20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430)
 wangLosses <- read.delim("wang2026Placenta_speciesLosses.tsv", sep = "\t", header = F)
 names(wangLosses) <- names(speciesLosses)
 wangLosses <- wangLosses %>% 
@@ -44,13 +46,14 @@ source("subsetAndBinomCellTypeList.R")
 
 ## 0.4 Process data ----
 # Add in missing species and correct mistakes 
-fixNodeAssignments <- data.frame(Node = c(11,9,9,5,NA,9), Species = c("macEug2", "ailMel1", "felCat8", "calJac3", "panTro6", "musFur1"))
+fixNodeAssignments <- data.frame(Node = c(11,9,9,5,0,9), Species = c("macEug2", "ailMel1", "felCat8", "calJac3", "panTro6", "musFur1"))
 loss_speciesNodes <- rbind(loss_speciesNodes, fixNodeAssignments)
 # Add node data to species loss counts
 speciesLosses <- full_join(loss_speciesNodes, speciesLosses)
 speciesLosses <- speciesLosses %>%
-  filter(Species != "panTro6") %>%
+#   filter(Species != "panTro6") %>%
   filter(!is.na(nSpeciesLosses))
+
 # Calculate average number of losses per node and cell type pair
 speciesLosses$NodeCellType <- paste(speciesLosses$Node, speciesLosses$CellType, sep = "_")
 avNodeLosses <- speciesLosses %>%
@@ -66,7 +69,7 @@ nodeLosses$propSuccess <- nodeLosses$nSuccess/nodeLosses$nNodeRegions
 nodeLosses$nodeName <- paste("Node",nodeLosses$Node, sep = "")
 nodeNames_losses <- nodeLosses$nodeName %>% unique()
 nodeLosses$nRegions <- nodeLosses$nNodeRegions
-colOrder <- c("Node1", "Node2", "Node3", "Node4", "Node5", "Node6", "Node7", "Node8", "Node9", "Node10", "Node11", "Node12", "Node13", "Node14", "Node15", "Node16")
+colOrder <- c("Node0", "Node1", "Node2", "Node3", "Node4", "Node5", "Node6", "Node7", "Node8", "Node9", "Node10", "Node11", "Node12", "Node13", "Node14", "Node15", "Node16")
 ### Group all replicates of the same cell type ----
 # Remove unused Wang cell types 
 remove_list <- c("wang26_placental_VCT", 
@@ -164,10 +167,10 @@ for(currNode in nodes){
   for(i in 1:nCellTypes){
     currCellType <- totalCellTypeRegions_losses$CellType[i]
     cellTypeDF <- nodeLosses %>%
-      filter(CellType == currCellType)
+      dplyr::filter(CellType == currCellType)
     nTrials <- cellTypeDF$nRegions[which(cellTypeDF$Node == currNode)]
     numerator <- totalNodeLosses$nLosses[which(totalNodeLosses$Node == currNode)] - cellTypeDF$nSuccess[which(cellTypeDF$Node == currNode)] # All success regions for node of interest - success regions in current cell type
-    denominator <- totalOlderNodeRegions - nTrials  # All regions - total regions in node of interest
+    denominator <- totalOlderNodeRegions - nTrials  # All regions available at current node - 
     nSuccesses = cellTypeDF$nSuccess[which(cellTypeDF$Node == currNode)]
     nullPr <- numerator/denominator
     nullPrMat[currCellType,currNodeName] <- nullPr
