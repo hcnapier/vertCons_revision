@@ -2,11 +2,12 @@
 # Convert each species Seurat object into an AnnData object for UCE
 # Hailey Napier
 # September 10, 2026
+# Updated December 7, 2026
 
 # 0.0 Setup ----
 ## 0.1 Load packages ----
-.libPaths(c("~/R/R4.6.0_packages"))
-options(repos = c(CRAN = "https://cloud.r-project.org")) 
+.libPaths(c("~/R/packages/4.6.0/"))
+options(repos = c(CRAN = "https://cloud.r-project.org"))
 library(SeuratObject)
 library(Seurat)
 library(dplyr)
@@ -68,11 +69,31 @@ for(currSpecies in speciesnames){
   newnames[matchedIdx] <- "STB"
   matchedIdx <- grepl(tolower("giantCell"), tolower(newnames))
   newnames[matchedIdx] <- "s-TGC"
-
+  
   speciesList[[currSpecies]]$napierCellTypes <- newnames
   Idents(speciesList[[currSpecies]]) <- "napierCellTypes"
 }
 message("----- TAN DATASETS LOADED -----")
+
+### Subset to cell types of interest ----
+# keep only mac, endo, evt, invasive, ctb, and stb (using harmonized napierCellTypes names)
+keepCellTypes <- c("Mac", "Endo", "EVT", "Invasive tro", "CTB", "STB")
+for(currSpecies in speciesnames){
+  presentCellTypes <- intersect(keepCellTypes, unique(as.character(Idents(speciesList[[currSpecies]]))))
+  # skip the subset (and warn) if none of the cell types are present, since subset() errors on empty idents
+  if(length(presentCellTypes) == 0){
+    warning(paste("no cell types of interest found in", currSpecies, "- skipping subset"))
+    next
+  }
+  missingCellTypes <- setdiff(keepCellTypes, presentCellTypes)
+  if(length(missingCellTypes) > 0){
+    message(paste(currSpecies, "is missing:", paste(missingCellTypes, collapse = ", ")))
+  }
+  speciesList[[currSpecies]] <- subset(speciesList[[currSpecies]], idents = presentCellTypes)
+  message(paste(currSpecies, "subset to", ncol(speciesList[[currSpecies]]), "cells"))
+  print(table(Idents(speciesList[[currSpecies]])))
+}
+message("----- DATASETS SUBSET TO CELL TYPES OF INTEREST -----")
 
 
 # 1.0 Convert to AnnData ----
@@ -84,5 +105,5 @@ use_condaenv("/hpc/group/vertgenlab/hailey/software/miniconda3/envs/rEnv", conda
 for(currSpecies in speciesnames){
   message("Converting ", currSpecies, "...", sep = "")
   filename <- paste(currSpecies, ".h5ad", sep = "")
-  as.anndata(x = speciesList[[currSpecies]], file_path = "/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs", file_name = filename, main_layer = "counts", other_layers = NULL)
+  as.anndata(x = speciesList[[currSpecies]], file_path = "/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset", file_name = filename, main_layer = "counts", other_layers = NULL)
 }
