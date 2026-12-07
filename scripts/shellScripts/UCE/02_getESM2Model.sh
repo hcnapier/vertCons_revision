@@ -10,6 +10,8 @@ export LD_LIBRARY_PATH=/hpc/group/vertgenlab/hailey/software/miniconda3/envs/scr
 
 export HF_HOME=/work/hcn4/260630_vertCons_wd/scTrx/esm2
 
+eval "$(conda shell.bash hook)"
+
 conda activate scrna
 
 python -c "from transformers import AutoModel; AutoModel.from_pretrained('facebook/esm2_t48_15B_UR50D')"
