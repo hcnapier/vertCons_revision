@@ -16,10 +16,11 @@
 # to start with the species name followed by a dot, e.g.
 #   bos_taurus.heart_atlas.h5ad
 # matching the same naming convention used for the proteome FASTAs earlier.
-inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs/forUCE"
+#inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs/forUCE"
+inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset/forUCE"
 
 # Where the finished, UCE-embedded .h5ad files get written
-outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded"
+outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset"
 
 # Where UCE itself lives (the cloned repo, containing eval_single_anndata.py)
 uceDir="/hpc/group/vertgenlab/hailey/software/UCE"
