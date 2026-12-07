@@ -1,10 +1,27 @@
 require(dplyr)
 require(stringr)
-plotPairwiseUCEDist <- function(firstSpecies, secondSpecies, data = uceDist){
+plotPairwiseUCEDist <- function(firstSpecies, secondSpecies, MacFilt = macFilt, EndoFilt = endoFilt, TrophFilt = trophFilt, nCellsPerSpecies){
   title <- paste(paste(firstSpecies, secondSpecies, sep = "-"), "Pairwise Embedding Distance", sep = " ") %>% str_to_title()
-  
-  subset_uceDist <- uceDist %>%
+  macTmpFilt <- MacFilt %>%
     filter(species1 %in% c(firstSpecies, secondSpecies) & species2 %in% c(firstSpecies, secondSpecies))
+  endoTmpFilt <- EndoFilt %>%
+    filter(species1 %in% c(firstSpecies, secondSpecies) & species2 %in% c(firstSpecies, secondSpecies))
+  trophTmpFilt <- TrophFilt %>%
+    filter(species1 %in% c(firstSpecies, secondSpecies) & species2 %in% c(firstSpecies, secondSpecies))
+  
+  macTmpDown <- downsampleUCEDistances(macTmpFilt, nCellsPerSpecies)
+  endoTmpDown <- downsampleUCEDistances(endoTmpFilt, nCellsPerSpecies)
+  trophTmpDown <- downsampleUCEDistances(trophTmpFilt, nCellsPerSpecies)
+  
+  macTmpDown$cellType <- "Macrophage"
+  endoTmpDown$cellType <- "Endothelial Cell"
+  trophTmpDown$cellType <- "Trophoblast"
+  macTmpDown$color <- "#88CCEE"
+  endoTmpDown$color <- "#999933"
+  trophTmpDown$color <- "#DDAA33"
+  subset_uceDist  <- bind_rows(macTmpDown, endoTmpDown)
+  subset_uceDist  <- bind_rows(subset_uceDist, trophTmpDown)
+  
   subset_means <- subset_uceDist %>%
     group_by(color) %>%
     summarise(meanDist = mean(distance, na.rm = TRUE)) 
@@ -62,7 +79,8 @@ plotPairwiseUCEDist <- function(firstSpecies, secondSpecies, data = uceDist){
           legend.text = element_text(face = "bold"),
           axis.text.y = element_text(face = "bold"), 
           axis.text.x = element_text(face = "bold"), 
-          plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+          plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) +
+    scale_x_continuous(limits = c(0, 1.7), breaks = seq(0, 1.7, 0.5))
   
   return(pairwisePlot)
 }

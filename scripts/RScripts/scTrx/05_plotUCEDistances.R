@@ -10,12 +10,14 @@ set.seed(42)
 
 ## 0.2 Load data ----
 #setwd("/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/uce_distances_pairwise")
-setwd("/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/uce_distances/center_pairwise")
-mac <- read.csv(gzfile("pairwise_mac.csv.gz"))
-endo <- read.csv(gzfile("pairwise_endothelial.csv.gz"))
-troph <- read.csv(gzfile("pairwise_trophoblast.csv.gz"))
+#setwd("/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/uce_distances/center_pairwise")
+#mac <- read.csv(gzfile("pairwise_mac.csv.gz"))
+#endo <- read.csv(gzfile("pairwise_endothelial.csv.gz"))
+#troph <- read.csv(gzfile("pairwise_trophoblast.csv.gz"))
+#setwd("/work/hcn4/260630_vertCons_wd/scTrx/uce_distances")
+#subtypePairwise <- read.csv(gzfile("261005_center_pairwise.csv.gz"))
 setwd("/work/hcn4/260630_vertCons_wd/scTrx/uce_distances")
-subtypePairwise <- read.csv(gzfile("261005_center_pairwise.csv.gz"))
+all <- read.csv(gzfile("261009_studyCenter_pairwise_broad.csv.gz"))
 
 ## 0.3 Load functions ----
 setwd("/hpc/group/vertgenlab/hailey/vertCons/code/vertCons_revision/scripts/RScripts/functions")
@@ -24,14 +26,18 @@ source("plotPairwiseUCEDist.R")
 
 # 1.0 Data processing ----
 ## 1.1 Filter out same species comparisons ----
-macFilt <- mac %>% 
-  filter(species1 != species2)
-endoFilt <- endo %>% 
-  filter(species1 != species2)
-trophFilt <- troph %>%
+all_filt <- all %>%
   filter(species1 != species2)
 
-## 1.2 Downsample to 200 cells per species ----
+## 1.2 Cell type subsetting ----
+macFilt <- all_filt %>%
+  filter(broad_cell_type == "macrophage")
+endoFilt <- all_filt %>% 
+  filter(broad_cell_type == "endothelial")
+trophFilt <- all_filt %>%
+  filter(broad_cell_type == "trophoblast")
+
+## 1.2 Downsample to 100 cells per species ----
 macDown <- downsampleUCEDistances(macFilt, 100)
 endoDown <- downsampleUCEDistances(endoFilt, 100)
 trophDown <- downsampleUCEDistances(trophFilt, 100)
@@ -139,8 +145,9 @@ ggplot(data = uceDist, aes(x = distance)) +
         plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
 
 ## Extravillous trophoblasts ----
-evt <- subtypePairwise %>%
-  filter(cell_type %in% c("evt", "invasive")) %>%
+evt <- all %>%
+  filter(cell_type1 %in% c("evt", "invasive")) %>%
+  filter(cell_type2 %in% c("evt", "invasive")) %>%
   filter(species1 != species2)
 evtDown <- downsampleUCEDistances(evt, 100)
 evtDown$color <- "#DDAA33"
@@ -207,8 +214,9 @@ ggplot(data = uceDist, aes(x = distance)) +
 
 
 ## Syncytiotrophoblasts ----
-stb <- subtypePairwise %>%
-  filter(cell_type %in% c("stb")) %>%
+stb <- all %>%
+  filter(cell_type1 %in% c("stb")) %>%
+  filter(cell_type2 %in% c("stb")) %>%
   filter(species1 != species2)
 stbDown <- downsampleUCEDistances(stb, 100)
 stbDown$color <- "#DDAA33"
@@ -271,26 +279,43 @@ ggplot(data = uceDist, aes(x = distance)) +
         legend.text = element_text(face = "bold"),
         axis.text.y = element_text(face = "bold"), 
         axis.text.x = element_text(face = "bold"), 
-        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) +
+  scale_x_continuous(limits = c(0, 1.7), breaks = seq(0, 1.7, 0.5))
   
 
 ## 4.1 human-macaque pairwise ----
-plotPairwiseUCEDist("human", "macaque")
+plotPairwiseUCEDist("human", "macaque", nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "macaque", nCellsPerSpecies = 400)
 
 ## 4.2 human-rat pairwise ----
-plotPairwiseUCEDist("human", "rat")
+plotPairwiseUCEDist("human", "rat", nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "rat", nCellsPerSpecies = 400)
 
 ## 4.3 human-mouse pairwise ----
-plotPairwiseUCEDist("human", "mouse")
+# Can't do with 400 cells per species because don't even ecnough macrophage cells from mouse
+plotPairwiseUCEDist("human", "mouse", nCellsPerSpecies = 200)
 
 ## 4.4 human-rabbit pairwise ----
-plotPairwiseUCEDist("human", "rabbit")
+plotPairwiseUCEDist("human", "rabbit", nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "rabbit", nCellsPerSpecies = 400)
 
 ## 4.4 human-goat pairwise ----
-plotPairwiseUCEDist("human", "goat")
+plotPairwiseUCEDist("human", "goat", nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "goat", nCellsPerSpecies = 400)
 
 ## 4.4 human-dog pairwise ----
-plotPairwiseUCEDist("human", "dog")
+plotPairwiseUCEDist("human", "dog", nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "dog", nCellsPerSpecies = 400)
+
+## 4.5 human-human pairwise ----
+mac <- all %>%
+  filter(broad_cell_type == "macrophage")
+endo <- all %>% 
+  filter(broad_cell_type == "endothelial")
+troph <- all %>%
+  filter(broad_cell_type == "trophoblast")
+plotPairwiseUCEDist("human", "human", MacFilt = mac, EndoFilt = endo, TrophFilt = troph, nCellsPerSpecies = 200)
+plotPairwiseUCEDist("human", "human", MacFilt = mac, EndoFilt = endo, TrophFilt = troph, nCellsPerSpecies = 400)
 
 
 # 5.0 Dendrogram ----

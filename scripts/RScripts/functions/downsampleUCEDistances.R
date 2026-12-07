@@ -7,7 +7,7 @@ cells <- bind_rows(
   df %>% distinct(species = species2, cellid = cellID2)) %>%
   distinct()
   
-# 2 Randomly pick 200 cells per species ----
+# 2 Randomly pick num cells per species ----
 sampled_cells <- cells %>%
   group_by(species) %>%
   slice_sample(n = num) %>%
