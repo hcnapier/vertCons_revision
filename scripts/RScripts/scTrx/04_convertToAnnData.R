@@ -24,12 +24,16 @@ speciesnames <- sort(speciesnames)
 speciesList <- list()
 for(currSpecies in speciesnames){
   if(currSpecies == "human"){
-    message("reading human_list.rds")
-    human_list <- readRDS("human_list.rds")
-    human <- CreateSeuratObject(counts = human_list$counts,
-                                meta.data = human_list$metadata)
-    human[["umap"]] <- CreateDimReducObject(embeddings = human_list$umap, key = "UMAP_", assay = "RNA")
-    speciesList[[currSpecies]] <- human
+    # message("reading human_list.rds")
+    # human_list <- readRDS("human_list.rds")
+    # human <- CreateSeuratObject(counts = human_list$counts,
+    #                             meta.data = human_list$metadata)
+    # human[["umap"]] <- CreateDimReducObject(embeddings = human_list$umap, key = "UMAP_", assay = "RNA")
+    # speciesList[[currSpecies]] <- human
+    filename <- paste(currSpecies, "rds", sep = ".")
+    message(paste("reading", filename))
+    speciesList[[currSpecies]] <- readRDS(filename)
+    speciesList
     message("done")
   }else{
     filename <- paste(currSpecies, "rds", sep = ".")

@@ -13,7 +13,7 @@ wget -O mouse.rds https://api.figshare.com/v2/file/download/65232021
 wget -O rat.rds https://api.figshare.com/v2/file/download/65232027
 wget -O macaque.rds https://api.figshare.com/v2/file/download/65242284
 # human all (not preeclamptic)
-wget -O human_list.rds https://api.figshare.com/v2/file/download/65242284
+wget -O human.rds https://api.figshare.com/v2/file/download/65242284
 # human all, including preeclamptic
 #wget -O human.rds https://api.figshare.com/v2/file/download/68172652
 wget -O goat.rds https://api.figshare.com/v2/file/download/64577388
