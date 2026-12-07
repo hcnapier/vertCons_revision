@@ -203,7 +203,7 @@ ggplot(innateImmune_binom_loss, aes(x = MYA, y = enrich, color = cellType)) +
 innateImmune_binom_loss_combNodes$MYA <- c(20,  30,  45,  75,  85,  87,  95, 100, 160, 180, 320, 350, 415, 430)
 innateImmune_binom_loss_combNodes$col <- NA
 for(currNode in innateImmune_binom_loss_combNodes$Node){
-  if(currNode == "comb1_3"){
+  if(currNode == "H_3"){
     innateImmune_binom_loss_combNodes$col[which(innateImmune_binom_loss_combNodes$Node == currNode)] <- zissou_15[15]
   }else{
     innateImmune_binom_loss_combNodes$col[which(innateImmune_binom_loss_combNodes$Node == currNode)] <- zissou_15[18-as.numeric(currNode)]
@@ -228,7 +228,7 @@ innateImmune_subtype_lossPlot <- ggplot(immuneSubset, aes(x = MYA, y = enrich)) 
   scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
                      labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
   scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
-  scale_y_continuous(breaks = seq(0, 55, by=1), limits=c(0,55)) + 
+  scale_y_continuous(breaks = seq(0.75, 1.25, by=0.25), limits=c(0.60, 1.40)) + 
   scale_color_discrete(labels = labels) +
   scale_color_identity(guide = "legend",
                        name = "MYA",
