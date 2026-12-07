@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --job-name=getTanData
+#SBATCH --job-name=getProteinFastas
 #SBATCH --time=00:30:00
 #SBATCH --mem=4G
 #SBATCH --cpus-per-task=1
