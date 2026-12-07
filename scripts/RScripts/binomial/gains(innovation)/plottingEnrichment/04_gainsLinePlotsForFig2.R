@@ -78,6 +78,66 @@ muscle_subtype_enrichPlot <- ggplot(muscleSubset, aes(x = MYA, y = enrich)) +
   )
 muscle_subtype_enrichPlot
 
+### Separte plots for smooth muscle and cardiomyocytes ----
+# --- plotting function for a single cell type ---
+make_muscle_plot <- function(data, cell_type, plot_title, y_limits, y_breaks) {
+  
+  plot_df <- data %>%
+    filter(cellType == cell_type) %>%
+    arrange(desc(MYA))
+  
+  legend_df <- plot_df %>%
+    distinct(MYA, col) %>%
+    arrange(desc(MYA))
+  
+  ggplot(plot_df, aes(x = MYA, y = enrich)) + 
+    geom_hline(yintercept = 1, linetype = "longdash") + 
+    geom_ribbon(aes(ymin = enrLowerCI, ymax = enrUpperCI, fill = "95% CI"), alpha = 0.8) +
+    geom_path(aes(color = col, group = 1), linewidth = 2) + 
+    geom_point(aes(shape = sig, color = col), size = 3, stroke = 2) +
+    scale_x_reverse() +
+    scale_y_continuous(limits = y_limits, breaks = y_breaks) +
+    scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
+                       labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
+    scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
+    scale_color_identity(guide = "legend",
+                         name = "MYA",
+                         breaks = legend_df$col,
+                         labels = legend_df$MYA) +
+    labs(title = plot_title, 
+         x = "Million Years Ago (MYA)", 
+         y = "pCRE Gain Score", 
+         shape = paste0("p < ", 0.05)) + 
+    theme_light() +
+    theme(plot.title   = element_text(hjust = 0.5, face = "bold", size = 16), 
+          axis.text.y  = element_text(size = 15, face = "bold"), 
+          axis.text.x  = element_text(size = 15, face = "bold"),
+          axis.title.x = element_text(size = 15, face = "bold"), 
+          axis.title.y = element_text(size = 15, face = "bold"),
+          legend.position = "none")
+}
+
+# --- cardiomyocyte plot ---
+cardiomyocyte_enrichPlot <- make_muscle_plot(
+  data       = muscle_binom_combNodes,
+  cell_type  = "cardiomyocyte_adult",
+  plot_title = "Regulatory Gains, Cardiomyocyte (Adult)",
+  y_limits   = c(0, 2),
+  y_breaks   = c(0, 1, 2)
+)
+
+# --- smooth muscle plot ---
+smoothmuscle_enrichPlot <- make_muscle_plot(
+  data       = muscle_binom_combNodes,
+  cell_type  = "smoothmuscle_adult",
+  plot_title = "Regulatory Gains, Smooth Muscle (Adult)",
+  y_limits   = c(0.5, 1.5),
+  y_breaks   = c(0.5, 1, 1.5)
+)
+
+cardiomyocyte_enrichPlot
+smoothmuscle_enrichPlot
+
 ### 2.A.X Sup figure ----
 labels = c("cardiomyocyte_adult" = "Cardiomyocyte, Adult", 
            "cardiomyocyte_developing" = "Cardiomyocyte, Developing", 
@@ -186,7 +246,7 @@ innateImmune_subtype_enrichPlot <- ggplot(immuneSubset, aes(x = MYA, y = enrich)
   scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
                      labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
   scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
-  scale_y_continuous(breaks = seq(0.25, 1.75, by=0.75), limits=c(0.10,1.9)) + 
+  scale_y_continuous(breaks = seq(0.5, 1.5, by=0.5), limits=c(0.285,1.715)) + 
   scale_color_discrete(labels = labels) +
   scale_color_identity(guide = "legend",
                        name = "MYA",
@@ -211,11 +271,32 @@ innateImmune_subtype_enrichPlot
 
 # 3.0 Save panels for fig 2 ----
 save_fig2_panels <- function(p, file, panel_w = 5, panel_h = 1.25) {
-  g <- set_panel_size(p, width = unit(panel_w, "in"), height = unit(panel_h, "in"))
-  w <- convertWidth(sum(g$widths), "in", valueOnly = TRUE)
+  # Count panel rows/columns (1 x 1 for an un-facetted plot)
+  g      <- ggplotGrob(p)
+  panels <- g$layout[grepl("^panel", g$layout$name), ]
+  n_cols <- length(unique(panels$l))
+  n_rows <- length(unique(panels$t))
+  
+  if (utils::packageVersion("ggplot2") >= "4.0.0") {
+    # Let ggplot2 size the panels itself
+    p <- p + theme(panel.widths  = rep(unit(panel_w, "in"), n_cols),
+                   panel.heights = rep(unit(panel_h, "in"), n_rows))
+    g <- ggplotGrob(p)
+  } else {
+    # Older ggplot2: edit the gtable directly
+    g$widths[unique(panels$l)]  <- rep(unit(panel_w, "in"), n_cols)
+    g$heights[unique(panels$t)] <- rep(unit(panel_h, "in"), n_rows)
+  }
+  
+  w <- convertWidth(sum(g$widths),   "in", valueOnly = TRUE)
   h <- convertHeight(sum(g$heights), "in", valueOnly = TRUE)
-  ggsave(file, g, width = w, height = h, bg = "transparent")
+  
+  ggsave(file, plot = g, width = w, height = h, units = "in", bg = "transparent")
+  invisible(g)
 }
+setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/enrichmentLinePlots")
 save_fig2_panels(innateImmune_subtype_enrichPlot, "innateImmune_subtype_enrichPlot.png")
 save_fig2_panels(neuron_subtype_enrichPlot, "neuron_subtype_enrichPlot.png")
 save_fig2_panels(muscle_subtype_enrichPlot, "muscle_subtype_enrichPlot.png")
+save_fig2_panels(smoothmuscle_enrichPlot, "smoothMuscle_enrichPlot.png")
+save_fig2_panels(cardiomyocyte_enrichPlot, "cardiomyocyte_enrichPlot.png")
