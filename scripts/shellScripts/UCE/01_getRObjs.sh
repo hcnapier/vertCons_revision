@@ -4,6 +4,8 @@
 #SBATCH --mem=4G
 #SBATCH --cpus-per-task=1
 
+cd /work/hcn4/260630_vertCons_wd/scTrx/rObjs/
+
 wget -O guineaPig.rds https://api.figshare.com/v2/file/download/64577391
 wget -O pig.rds https://api.figshare.com/v2/file/download/64577394
 wget -O rabbit.rds https://api.figshare.com/v2/file/download/64577397
