@@ -4,6 +4,8 @@
 # September 10, 2026
 # Updated December 7, 2026
 
+# Note: all datasets from Tan et al. (2026): https://figshare.com/articles/dataset/Cross-species_insights_into_placental_evolution_and_diseases_at_the_single-cell_resolution/32261112
+
 # 0.0 Setup ----
 ## 0.1 Load packages ----
 .libPaths(c("~/R/packages/4.6.0/"))
