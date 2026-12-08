@@ -81,7 +81,7 @@ plotPairwiseUCEDist <- function(firstSpecies, secondSpecies, MacFilt = macFilt, 
           axis.text.x = element_text(face = "bold"), 
           plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) +
     scale_x_continuous(limits = c(0, 1.7), breaks = seq(0, 1.7, 0.5)) + 
-    scale_y_continuous(limits = c(0, 5.2), breaks = seq(0, 5.2, 1))
+    scale_y_continuous(limits = c(0, 5), breaks = seq(0, 5, 1))
   
   return(pairwisePlot)
 }
