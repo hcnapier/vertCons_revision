@@ -127,7 +127,7 @@ allPairwiseUCEDist_line <- ggplot(data = uceDist, aes(x = distance)) +
   geom_segment(data = sigDF, aes(x = xmin, xend = xmax, y = y, yend = y),
                inherit.aes = FALSE) +
   geom_text(data = sigDF, aes(x = (xmin + xmax) / 2, y = y, label = stars),
-            vjust = -0.1, size = 5, inherit.aes = FALSE) +
+            vjust = -0.1, size = 3, inherit.aes = FALSE) +
   scale_color_identity(guide = "legend",
                        breaks = legendKey$color,
                        labels = legendKey$cellType,
@@ -144,7 +144,10 @@ allPairwiseUCEDist_line <- ggplot(data = uceDist, aes(x = distance)) +
         legend.text = element_text(face = "bold"),
         axis.text.y = element_text(face = "bold"), 
         axis.text.x = element_text(face = "bold"), 
-        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) +
+  scale_x_continuous(limits = c(0, 1.7), breaks = seq(0, 1.7, 0.5)) 
+
+allPairwiseUCEDist_line
 setwd("/hpc/group/vertgenlab/hailey/vertCons/code/vertCons_revision/figures/fig4")
 ggsave("allPairwiseUCEDist_line.png", allPairwiseUCEDist_line, width = 6, height = 4, bg = "transparent")
 
