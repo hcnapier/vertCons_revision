@@ -60,7 +60,7 @@ plotPairwiseUCEDist <- function(firstSpecies, secondSpecies, MacFilt = macFilt, 
     geom_segment(data = sigDF, aes(x = xmin, xend = xmax, y = y, yend = y),
                  inherit.aes = FALSE) +
     geom_text(data = sigDF, aes(x = (xmin + xmax) / 2, y = y, label = stars),
-              vjust = -0.1, size = 5, inherit.aes = FALSE) +
+              vjust = -0.1, size = 3, inherit.aes = FALSE) +
     scale_color_identity(guide = "legend",
                          breaks = legendKey$color,
                          labels = legendKey$cellType,
