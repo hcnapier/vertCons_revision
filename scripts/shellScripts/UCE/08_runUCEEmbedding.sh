@@ -17,11 +17,13 @@
 #   bos_taurus.heart_atlas.h5ad
 # matching the same naming convention used for the proteome FASTAs earlier.
 #inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs/forUCE"
-inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset/forUCE"
+#inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset/forUCE"
+inDir="/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoStbSubset/forUCE"
 
 # Where the finished, UCE-embedded .h5ad files get written
 #outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded"
-outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset"
+#outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset"
+outDir="/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset"
 
 # Where UCE itself lives (the cloned repo, containing eval_single_anndata.py)
 uceDir="/hpc/group/vertgenlab/hailey/software/UCE"

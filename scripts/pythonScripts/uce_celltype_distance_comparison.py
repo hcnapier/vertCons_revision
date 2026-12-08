@@ -66,15 +66,25 @@ import matplotlib.pyplot as plt
 #     "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Rattus_norvegicus_shrutx_uce_adata.h5ad",
 #     "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Sus_scrofa_uce_adata.h5ad",
 # }
+# DATASET_PATHS = {
+#     "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Canis_lupus_familiaris_uce_adata.h5ad",
+#     "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Capra_hircus_uce_adata.h5ad",
+#     "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Homo_sapiens_uce_adata.h5ad",
+#     "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Macaca_fascicularis_uce_adata.h5ad",
+#     "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Mus_musculus_uce_adata.h5ad",
+#     "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
+#     "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+#     "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Sus_scrofa_uce_adata.h5ad",
+# }
 DATASET_PATHS = {
-    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Canis_lupus_familiaris_uce_adata.h5ad",
-    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Capra_hircus_uce_adata.h5ad",
-    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Homo_sapiens_uce_adata.h5ad",
-    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Macaca_fascicularis_uce_adata.h5ad",
-    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Mus_musculus_uce_adata.h5ad",
-    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
-    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
-    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Sus_scrofa_uce_adata.h5ad",
+    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Canis_lupus_familiaris_uce_adata.h5ad",
+    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Capra_hircus_uce_adata.h5ad",
+    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Homo_sapiens_uce_adata.h5ad",
+    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Macaca_fascicularis_uce_adata.h5ad",
+    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Mus_musculus_uce_adata.h5ad",
+    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
+    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Sus_scrofa_uce_adata.h5ad",
 }
 
 # Name of the .obs column holding cell type labels in EACH dataset.
@@ -263,7 +273,7 @@ METRIC = "cosine"
 # them study and species are the same variable. Every study correction also
 # removes whatever is uniform across all cell types of those species; only
 # cell-type-specific species differences survive.
-STUDY_CORRECTION = "celltype"
+STUDY_CORRECTION = "mean"
 
 # Cell type labels used to estimate the study effect for "celltype" and
 # "project": "broad_cell_type" (more types shared across studies) or
@@ -316,7 +326,7 @@ MIXING_K = 30
 MIXING_MAX_CELLS_PER_TYPE = 5000
 
 # Where to save outputs
-OUT_PREFIX = "/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/261207_cellTypeCenter_cellSubset"
+OUT_PREFIX = "/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/261208_studyCenter_stbSubset"
 
 # =============================================================================
 
