@@ -138,7 +138,8 @@ allPairwiseUCEDist_line <- ggplot(data = uceDist, aes(x = distance)) +
                       name = "Placental Cell Type") +
   theme_minimal() + 
   labs(y = "Density", x = "UCE Embedding Distance", title = "All Pairwise Embedding Distances") + 
-  theme(axis.title.x = element_text(face = "bold", size = 12),   
+  theme(text = element_text(family = "Helvetica"), 
+        axis.title.x = element_text(face = "bold", size = 12),   
         axis.title.y = element_text(face = "bold", size = 12), 
         legend.title = element_text(face = "bold", size = 10),
         legend.text = element_text(face = "bold"),
