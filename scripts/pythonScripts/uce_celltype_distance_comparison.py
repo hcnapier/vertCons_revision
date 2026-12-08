@@ -67,14 +67,14 @@ import matplotlib.pyplot as plt
 #     "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Sus_scrofa_uce_adata.h5ad",
 # }
 DATASET_PATHS = {
-    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Canis_lupus_familiaris_uce_adata.h5ad",
-    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Capra_hircus_uce_adata.h5ad",
-    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Homo_sapiens_uce_adata.h5ad",
-    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Macaca_fascicularis_uce_adata.h5ad",
-    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Mus_musculus_uce_adata.h5ad",
-    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Oryctolagus_cuniculus_uce_adata.h5ad",
-    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Rattus_norvegicus_shrutx_uce_adata.h5ad",
-    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Sus_scrofa_uce_adata.h5ad",
+    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Canis_lupus_familiaris_uce_adata.h5ad",
+    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Capra_hircus_uce_adata.h5ad",
+    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Homo_sapiens_uce_adata.h5ad",
+    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Macaca_fascicularis_uce_adata.h5ad",
+    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Mus_musculus_uce_adata.h5ad",
+    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
+    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Sus_scrofa_uce_adata.h5ad",
 }
 
 # Name of the .obs column holding cell type labels in EACH dataset.
