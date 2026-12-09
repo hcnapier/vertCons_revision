@@ -538,14 +538,15 @@ turnover_Distance_dotplot <- ggplot(data = turnoverDist) +
         legend.text = element_text(face = "bold"),
         axis.text.y = element_text(face = "bold"), 
         axis.text.x = element_text(face = "bold"), 
-        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+        plot.title = element_text(face = "bold", size = 14, hjust = 0.5), 
+        text = element_text(family = "Helvetica")) 
 setwd("/hpc/group/vertgenlab/hailey/vertCons/code/vertCons_revision/figures/fig4")
-ggsave("turnover_distance_dotplot.png", turnover_Distance_dotplot, width = 10, height = 4, bg = "transparent")
+ggsave("turnover_distance_dotplot.png", turnover_Distance_dotplot, width = 8, height = 4, bg = "transparent")
 
 ## 6.5 Discretized ----
 turnoverDist$turnoverMagnitude <- c("Low Turnover", "Moderate Turnover", "High Turnover")
 turnoverDist$turnoverMagnitude <- factor(turnoverDist$turnoverMagnitude, levels = c("Low Turnover", "Moderate Turnover", "High Turnover"))
-ggplot(data = turnoverDist) + 
+turnover_distance_barPlot <- ggplot(data = turnoverDist) + 
   geom_col(data = turnoverDist, aes(x = turnoverMagnitude, y = meanDist, fill = ptColor)) + 
   theme_minimal() + 
   labs(x = "Turnover Magnitude within Placental Mammals", 
@@ -560,4 +561,6 @@ ggplot(data = turnoverDist) +
         legend.text = element_text(face = "bold"),
         axis.text.y = element_text(face = "bold"), 
         axis.text.x = element_text(face = "bold"), 
-        plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+        plot.title = element_text(face = "bold", size = 14, hjust = 0.5), 
+        text = element_text(family = "Helvetica")) 
+ggsave("turnover_distance_barplot.png", turnover_distance_barPlot, width = 8, height = 4, bg = "transparent")
