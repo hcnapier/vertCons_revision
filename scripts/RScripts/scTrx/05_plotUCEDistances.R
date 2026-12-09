@@ -527,7 +527,8 @@ turnover_Distance_dotplot <- ggplot(data = turnoverDist) +
   geom_point(aes(x = meanTurnover, y = meanDist, color = ptColor), size = 5) + 
   theme_minimal() + 
   labs(x = "Mean pCRE Turnover within Placental Mammals", 
-       y = "Mean UCE Embedding Distance") +
+       y = "Mean UCE Embedding Distance", 
+       title = "pCRE Turnover and UCE Distance within Placental Mammals") +
   scale_color_identity(guide = "legend",
                        breaks = legendKey$ptColor,
                        labels = legendKey$cellType,
@@ -540,6 +541,7 @@ turnover_Distance_dotplot <- ggplot(data = turnoverDist) +
         axis.text.x = element_text(face = "bold"), 
         plot.title = element_text(face = "bold", size = 14, hjust = 0.5), 
         text = element_text(family = "Helvetica")) 
+turnover_Distance_dotplot
 setwd("/hpc/group/vertgenlab/hailey/vertCons/code/vertCons_revision/figures/fig4")
 ggsave("turnover_distance_dotplot.png", turnover_Distance_dotplot, width = 8, height = 4, bg = "transparent")
 
