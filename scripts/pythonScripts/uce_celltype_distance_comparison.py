@@ -3,26 +3,34 @@ Compare UCE embedding distances for cell types across multiple datasets.
 
 Workflow:
   1. (Assumes you've already run UCE on each dataset, producing .h5ad files
-     with UCE embeddings in .obsm["X_uce"]. See the "RUN UCE" section below
-     for the commands to do that if you haven't yet.)
+     with UCE embeddings in .obsm["X_uce"].)
   2. Load and merge the embedded datasets, and map each specific cell type
      to a broad class (BROAD_CELL_TYPES).
-  3. Compute cell-type centroid distances by species (pooling all datasets
+  3. Correct for study-level batch effects (STUDY_CORRECTION; see
+     apply_study_correction()), optionally followed by per-species centering.
+  4. Compute cell-type centroid distances by species (pooling all datasets
      from the same species together).
-  4. Compute a same-type-vs-different-type separation score.
-  5. Run a study-controlled diagnostic that isolates genuine species/
+  5. Compute a same-type-vs-different-type separation score.
+  6. Run a study-controlled diagnostic that isolates genuine species/
      cell-type separation from study/technology batch effects, using the
      subset of datasets that share a single study (see
      study_controlled_diagnostic()).
-  6. Optionally write within-cell-type pairwise cell-cell distances, at the
+  7. Score study mixing within each cell type, and species separation within
+     the diagnostic study, for raw UCE and each study correction
+     (run_mixing_checks()).
+  8. Optionally write within-cell-type pairwise cell-cell distances, at the
      specific and/or broad cell type level (PAIRWISE_LEVELS).
-  7. Save distance heatmaps (specific or broad cell types, optionally
+  9. Save distance heatmaps (specific or broad cell types, optionally
      restricted to a selected subset; HEATMAP_LEVEL / HEATMAP_CELL_TYPES)
      and a UMAP colored by study / cell type / species.
 
 python uce_celltype_distance_comparison.py
 
-Heatmap / pairwise options can also be set on the command line, e.g.:
+Options can also be set on the command line, e.g.:
+  # choose the study correction (none, mean, celltype, project)
+  python uce_celltype_distance_comparison.py --study-correction project
+  # also mean-center each species after the study correction
+  python uce_celltype_distance_comparison.py --center-species
   # broad cell types, only trophoblast and immune
   python uce_celltype_distance_comparison.py --heatmap-level broad \
       --heatmap-cell-types trophoblast immune
@@ -35,28 +43,48 @@ Heatmap / pairwise options can also be set on the command line, e.g.:
 import gzip
 import os
 import argparse
-import json
 import numpy as np
 import pandas as pd
 import scanpy as sc
 import anndata as ad
-from scipy.spatial.distance import pdist, squareform, cosine
+from scipy.spatial.distance import pdist, squareform
 from sklearn.metrics import pairwise_distances
+from sklearn.neighbors import NearestNeighbors
 import matplotlib.pyplot as plt
 
 # ============================== CONFIG ======================================
 
 # Paths to UCE-embedded .h5ad files (output of eval_single_anndata /
 # uce-eval-single-anndata — each should already have .obsm["X_uce"]).
+# DATASET_PATHS = {
+#     "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Canis_lupus_familiaris_uce_adata.h5ad",
+#     "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Capra_hircus_uce_adata.h5ad",
+#     "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Homo_sapiens_uce_adata.h5ad",
+#     "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Macaca_fascicularis_uce_adata.h5ad",
+#     "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Mus_musculus_uce_adata.h5ad",
+#     "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Oryctolagus_cuniculus_uce_adata.h5ad",
+#     "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+#     "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Sus_scrofa_uce_adata.h5ad",
+# }
+# DATASET_PATHS = {
+#     "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Canis_lupus_familiaris_uce_adata.h5ad",
+#     "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Capra_hircus_uce_adata.h5ad",
+#     "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Homo_sapiens_uce_adata.h5ad",
+#     "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Macaca_fascicularis_uce_adata.h5ad",
+#     "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Mus_musculus_uce_adata.h5ad",
+#     "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
+#     "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+#     "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoTrophSubset/Sus_scrofa_uce_adata.h5ad",
+# }
 DATASET_PATHS = {
-    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Canis_lupus_familiaris_uce_adata.h5ad",
-    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Capra_hircus_uce_adata.h5ad",
-    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Homo_sapiens_uce_adata.h5ad",
-    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Macaca_fascicularis_uce_adata.h5ad",
-    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Mus_musculus_uce_adata.h5ad",
-    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Oryctolagus_cuniculus_uce_adata.h5ad",
-    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Rattus_norvegicus_shrutx_uce_adata.h5ad",
-    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded/Sus_scrofa_uce_adata.h5ad",
+    "dataset1": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Canis_lupus_familiaris_uce_adata.h5ad",
+    "dataset2": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Capra_hircus_uce_adata.h5ad",
+    "dataset3": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Homo_sapiens_uce_adata.h5ad",
+    "dataset4": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Macaca_fascicularis_uce_adata.h5ad",
+    "dataset5": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Mus_musculus_uce_adata.h5ad",
+    "dataset6": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Oryctolagus_cuniculus_uce_adata.h5ad",
+    "dataset7": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Rattus_norvegicus_shrutx_uce_adata.h5ad",
+    "dataset8": "/work/hcn4/260630_vertCons_wd/scTrx/uceEmbedded_MacEndoStbSubset/Sus_scrofa_uce_adata.h5ad",
 }
 
 # Name of the .obs column holding cell type labels in EACH dataset.
@@ -223,94 +251,98 @@ PAIRWISE_SEED = 0
 # Distance metric for comparisons: "euclidean" or "cosine"
 METRIC = "cosine"
 
-# If True, run Harmony (via scanpy's harmony_integrate, falling back to
-# harmonypy directly if that's unavailable) on the UCE embeddings, using
-# HARMONY_BATCH_KEY as the batch variable to integrate over. This is a
-# heavier, more standard batch-correction approach than CENTER_BY_SPECIES —
-# it can capture non-linear/per-cell-type-specific batch effects, not just
-# a global per-species shift. If both this and CENTER_BY_SPECIES are True,
-# Harmony takes priority and centering is skipped (a warning is printed),
-# since running both is usually redundant.
-USE_HARMONY = False
+# --- Study correction ---
+# How to remove study-level batch effects before computing distances, UMAP,
+# and scores. Can also be set per run with --study-correction.
+#   "none":     use raw X_uce.
+#   "mean":     subtract each study's overall mean embedding. Simple, but that
+#               mean depends on the study's cell-type composition, so a study
+#               that is mostly trophoblast and one that is mostly immune get
+#               shifted by different amounts for reasons that aren't batch.
+#   "celltype": one shift per study, estimated WITHIN cell types: the average,
+#               over cell types shared with other studies (equal weight each),
+#               of how far the study's centroid for that type sits from the
+#               cross-study centroid of the same type. Like limma's
+#               removeBatchEffect with cell type protected. Recommended default.
+#   "project":  find the few directions along which study centroids differ
+#               within cell types, and remove those directions from every
+#               cell. Also handles study effects that differ between cell
+#               types. Stronger — check the "% of total cell variance" it
+#               reports, and the species check in the mixing table.
+# NOTE: human, macaque, mouse and rat each come from a single study, so for
+# them study and species are the same variable. Every study correction also
+# removes whatever is uniform across all cell types of those species; only
+# cell-type-specific species differences survive.
+STUDY_CORRECTION = "mean"
 
-# .obs column(s) Harmony integrates over. Can be a single string ("species")
-# or a list to correct for multiple batch effects at once, e.g.
-# ["species", "study", "technology"] — Harmony supports multiple batch
-# variables simultaneously. Available columns after load_and_merge are:
-# "dataset", "species", "study", "technology".
-HARMONY_BATCH_KEY = ["species", "study", "technology"]
+# Cell type labels used to estimate the study effect for "celltype" and
+# "project": "broad_cell_type" (more types shared across studies) or
+# "cell_type_std" (finer, but fewer types are shared).
+STUDY_CORRECTION_CT_KEY = "broad_cell_type"
 
-# Optional: path to best_params.json from harmony_hyperparam_sweep.py. Set it
-# here or pass --harmony-params on the command line (the command line wins).
-# When set, Harmony runs with the tuned covariates / theta / lambda / sigma /
-# nclust / iterations / PCA setting, overriding HARMONY_BATCH_KEY and
-# USE_COMBINED_BATCH_KEY, and USE_HARMONY is treated as True.
-HARMONY_PARAMS_JSON = None
+# A (study, cell type) group needs at least this many cells to be used when
+# estimating study effects.
+STUDY_CORRECTION_MIN_CELLS = 20
 
-# Optional: X_uce_harmony_best.npy from harmony_hyperparam_sweep.py --apply-best.
-# When set (here or with --harmony-embedding), that embedding is used as
-# .obsm["X_uce_harmony"] and Harmony is NOT re-run. obs_names.txt from the same
-# folder is used to match cells.
-HARMONY_EMBEDDING_NPY = None
+# "project" only: number of directions to remove. None = as many as needed to
+# explain STUDY_PROJECTION_VAR_FRAC of the within-cell-type study offsets.
+STUDY_PROJECTION_N_DIMS = None
+STUDY_PROJECTION_VAR_FRAC = 0.9
 
-# Harmony runs until its objective stops changing (relative change < HARMONY_EPSILON).
-# HARMONY_MAX_ITER is only a safety cap; the log says if it was hit before convergence.
-HARMONY_MAX_ITER = 1000
-HARMONY_EPSILON = 1e-4
-
-# Only relevant when HARMONY_BATCH_KEY is a list with 2+ entries. Controls
-# HOW multiple keys get combined:
-#   False (default): pass all keys to Harmony as separate covariates
-#     (harmonypy's vars_use / scanpy's multi-key support). Harmony corrects
-#     for each variable's effect roughly independently/additively.
-#   True: combine the listed keys into a single composite batch column
-#     first (e.g. species "human" + study "study1" -> "human_study1"), and
-#     integrate on that one combined column instead. This treats every
-#     unique combination as its own distinct batch, which captures
-#     INTERACTION effects between the variables (e.g. a species x study
-#     combination that behaves unusually together) that treating them as
-#     separate additive covariates would miss. Generally the more thorough
-#     option when you suspect the batch effects aren't independent, at the
-#     cost of more, smaller batches for Harmony to work with (which can
-#     hurt correction quality if any combination has very few cells).
-USE_COMBINED_BATCH_KEY = False
+# If True, also compute the study corrections you did NOT pick, so the
+# study-controlled diagnostic and the mixing table compare all of them side
+# by side. Only STUDY_CORRECTION is used for distances, heatmaps, pairwise
+# files and the UMAP; the extra embeddings are dropped before the .h5ad is
+# saved. Each one is a full copy of the embedding in memory. --no-compare
+# turns this off.
+COMPARE_STUDY_CORRECTIONS = False
 
 # If True, mean-center each species' embeddings (subtract that species'
-# overall mean X_uce vector from every one of its cells) before computing
-# distances, UMAP, and the separation score.
+# overall mean vector from every one of its cells) AFTER the study
+# correction. Can also be set per run with --center-species /
+# --no-center-species. Because every species except the Tan ones comes from
+# a single study, this mostly undoes the point of a study-only correction.
 CENTER_BY_SPECIES = False
-
-# If True, mean-center each study's embeddings (subtract that study's overall
-# mean X_uce vector from every one of its cells), the same way as
-# CENTER_BY_SPECIES but grouped by .obs["study"]. This removes a global
-# per-study (batch) shift while keeping differences between species profiled
-# within the same study (e.g. the 4 Tan species).
-# Both can be on: study centering is applied first, then species centering.
-# NOTE: when every species comes from a single study (as in the current
-# config), species centering alone already removes the study shift, so
-# study + species gives the same result as species alone; the script prints
-# a note when that happens. For a study-only correction, set
-# CENTER_BY_SPECIES = False and CENTER_BY_STUDY = True.
-# Can also be set per run with --center {none,species,study,both}.
-CENTER_BY_STUDY = True
 
 # --- Study-controlled diagnostic ---
 # Which .obs["study"] value to use as the "study-controlled" subset for
-# study_controlled_diagnostic() — i.e. a study that profiled multiple
-# species together (so study/technology are held constant and any
-# remaining same-vs-different-type separation reflects genuine species/
-# cell-type biology, not a study batch effect). If None, the script
-# auto-picks the study with the most distinct species (ties broken
-# alphabetically) and prints what it picked.
+# study_controlled_diagnostic() and the species check in run_mixing_checks()
+# — i.e. a study that profiled multiple species together (so study/
+# technology are held constant and any remaining same-vs-different-type
+# separation reflects genuine species/cell-type biology, not a study batch
+# effect). If None, the script auto-picks the study with the most distinct
+# species (ties broken alphabetically) and prints what it picked.
 DIAGNOSTIC_STUDY = "Tan"
 
+# --- Mixing check ---
+# kNN mixing score computed separately inside each cell type, so studies
+# having different cell-type compositions doesn't count as poor mixing.
+# 1 = as mixed as random, 0 = completely separated. Reported for study
+# (want higher after correction) and for species within DIAGNOSTIC_STUDY
+# (want it to stay low: that's real biology).
+RUN_MIXING_CHECK = True
+MIXING_CT_KEY = "broad_cell_type"
+MIXING_K = 30
+MIXING_MAX_CELLS_PER_TYPE = 5000
+
 # Where to save outputs
-OUT_PREFIX = "/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/261009_studyCenter"
+OUT_PREFIX = "/work/hcn4/260630_vertCons_wd/scTrx/uce_distances/261208_studyCenter_stbSubset"
 
 # =============================================================================
 
 # .obs column holding each cell type level
 LEVEL_COLS = {"specific": "cell_type_std", "broad": "broad_cell_type"}
+
+# .obsm key and plot-title label for each study correction
+STUDY_CORRECTION_REPS = {"mean": "X_uce_study_centered",
+                         "celltype": "X_uce_study_ctcentered",
+                         "project": "X_uce_study_projected"}
+STUDY_CORRECTION_LABELS = {"mean": "study mean-centered",
+                           "celltype": "cell-type-aware study centering",
+                           "project": "study directions projected out"}
+
+# Cell type labels never used to estimate study effects or mixing
+SKIP_LABELS = {"unassigned", "nan", ""}
 
 
 def load_and_merge(dataset_paths, cell_type_cols, species_map, study_map, technology_map,
@@ -365,12 +397,30 @@ def load_and_merge(dataset_paths, cell_type_cols, species_map, study_map, techno
     return combined
 
 
+def add_broad_cell_type(combined, broad_map):
+    """Map cell_type_std to a broad class in .obs['broad_cell_type'].
+    Fine types missing from broad_map become 'unassigned' (reported, then skipped
+    in broad-level heatmaps, the broad pairwise file and study-effect estimates)."""
+    combined.obs["broad_cell_type"] = (combined.obs["cell_type_std"].astype(str)
+                                       .map(broad_map).fillna("unassigned"))
+    unmapped = combined.obs.loc[combined.obs["broad_cell_type"] == "unassigned",
+                                "cell_type_std"].value_counts()
+    if len(unmapped):
+        print(f"WARNING: {len(unmapped)} cell type(s) have no entry in BROAD_CELL_TYPES and "
+              f"will be skipped at the broad level:\n{unmapped.to_string()}")
+    print("Cells per broad cell type:\n"
+          + combined.obs["broad_cell_type"].value_counts().to_string())
+    return combined
+
+
+# ------------------------------ study correction -----------------------------
+
 def center_by_group(combined, key, use_rep="X_uce", out_rep=None):
     """
     Subtract each group's mean embedding (groups defined by .obs[key], e.g.
     "species" or "study") from every one of its cells. Reads .obsm[use_rep]
     and stores the result in .obsm[out_rep], leaving the input untouched so
-    centered vs. uncentered results can be compared without re-loading.
+    corrected vs. uncorrected results can be compared without re-loading.
     """
     if key not in combined.obs:
         raise ValueError(f"Can't center by '{key}': column not in .obs.")
@@ -390,260 +440,154 @@ def center_by_group(combined, key, use_rep="X_uce", out_rep=None):
     return combined
 
 
-def center_by_species(combined):
-    """Per-species centering of X_uce into .obsm["X_uce_centered"] (kept for
-    backward compatibility; see center_by_group)."""
-    return center_by_group(combined, "species", use_rep="X_uce", out_rep="X_uce_centered")
+def _study_celltype_offsets(X, study, ct, min_cells=20, min_studies=2):
+    """Offsets of each (study, cell type) centroid from that cell type's
+    reference centroid. Reference = unweighted mean of the per-study
+    centroids, so a large study doesn't define it. Only cell types with
+    >= min_cells cells in >= min_studies studies are used (a cell type seen in
+    one study carries no information about the study effect).
+    Returns ([(study, cell type, n_cells, offset vector), ...], shared types)."""
+    df = pd.DataFrame({"study": study, "ct": ct})
+    df = df[~df["ct"].isin(SKIP_LABELS)]
+    n = df.groupby(["study", "ct"]).size()
+    n = n[n >= min_cells]
+    studies_per_ct = n.groupby(level="ct").size()
+    shared = sorted(studies_per_ct[studies_per_ct >= min_studies].index)
+
+    offsets = []
+    for c in shared:
+        cents = {s: X[(study == s) & (ct == c)].mean(axis=0)
+                 for s in n.xs(c, level="ct").index}
+        ref = np.mean(list(cents.values()), axis=0)
+        for s, v in cents.items():
+            offsets.append((s, c, int(n[(s, c)]), v - ref))
+    return offsets, shared
 
 
-def center_by_study(combined):
-    """Per-study centering of X_uce into .obsm["X_uce_study_centered"]."""
-    return center_by_group(combined, "study", use_rep="X_uce", out_rep="X_uce_study_centered")
+def _report_shared(shared, offsets, study, ct_key):
+    print(f"Cell types ({ct_key}) shared by 2+ studies, used to estimate study "
+          f"effects: {shared}")
+    used = {o[0] for o in offsets}
+    unused = sorted(set(np.unique(study)) - used)
+    if unused:
+        print(f"WARNING: studies {unused} share no cell type with another study; "
+              f"they are left uncorrected.")
 
 
-def apply_centering(combined, by_study, by_species):
-    """Apply study and/or species centering (study first). Returns
-    (combined, rep name, title suffix). With neither, returns X_uce unchanged."""
-    if by_study and by_species:
-        n_studies_per_species = combined.obs.groupby("species", observed=True)["study"].nunique()
-        if (n_studies_per_species <= 1).all():
-            print("NOTE: every species comes from a single study, so centering by study and "
-                  "then species gives the same embedding as centering by species alone. Use "
-                  "--center study (or CENTER_BY_SPECIES = False) for a study-only correction.")
-        combined = center_by_study(combined)
-        combined = center_by_group(combined, "species", use_rep="X_uce_study_centered",
-                                   out_rep="X_uce_study_species_centered")
-        return combined, "X_uce_study_species_centered", " (study- and species-centered)"
-    if by_study:
-        return center_by_study(combined), "X_uce_study_centered", " (study-centered)"
-    if by_species:
-        return center_by_species(combined), "X_uce_centered", " (species-centered)"
-    return combined, "X_uce", ""
-
-
-def harmony_convergence(ho, max_iter, epsilon):
-    """Iterations run and whether Harmony converged (vs hitting max_iter).
-    objective_harmony holds the initial objective plus one value per iteration."""
-    obj = [float(v) for v in ho.objective_harmony]
-    rounds = list(getattr(ho, "kmeans_rounds", []))
-    n_iter = len(rounds) if rounds else max(len(obj) - 1, 0)
-    rel = (obj[-2] - obj[-1]) / abs(obj[-2]) if len(obj) >= 2 and obj[-2] != 0 else float("nan")
-    converged = n_iter < max_iter or (not np.isnan(rel) and rel < epsilon)
-    return {"n_iter": n_iter, "converged": bool(converged), "last_rel_change": rel,
-            "max_iter": max_iter, "epsilon": epsilon}
-
-
-def load_harmony_params(path):
-    """Read best_params.json from harmony_hyperparam_sweep.py and return
-    keyword arguments for run_harmony_integration()."""
-    with open(path) as f:
-        p = json.load(f)
-    missing = [k for k in ["covariates", "theta", "lamb", "sigma"] if k not in p]
-    if missing:
-        raise ValueError(f"{path} is missing {missing}; is it a best_params.json from the sweep?")
-
-    # Must be defined BEFORE kwargs below, which uses it.
-    json_max_iter = int(p.get("max_iter_harmony") or HARMONY_MAX_ITER)
-
-    kwargs = dict(
-        batch_key=p["covariates"],
-        combine_keys=False,  # the sweep always passes covariates separately
-        theta=float(p["theta"]),
-        lamb=float(p["lamb"]),
-        sigma=float(p["sigma"]),
-        nclust=None if p.get("nclust") is None else int(p["nclust"]),
-        # max_iter is only a safety cap: never lower than HARMONY_MAX_ITER, so an old
-        # JSON (e.g. max_iter_harmony=20) can't cut Harmony off before it converges.
-        max_iter_harmony=max(json_max_iter, HARMONY_MAX_ITER),
-        epsilon_harmony=float(p.get("epsilon_harmony") or HARMONY_EPSILON),
-        n_pcs=int(p.get("n_pcs") or 0),
-    )
-    print(f"Loaded tuned Harmony parameters from {path}: "
-          + ", ".join(f"{k}={v}" for k, v in kwargs.items()))
-    if "epsilon_harmony" not in p:
-        print(f"NOTE: {path} has no epsilon_harmony (older sweep); using HARMONY_EPSILON="
-              f"{HARMONY_EPSILON}. Rerun the sweep so tuning and this run use the same threshold.")
-
-    if p.get("metric") and p["metric"] != METRIC:
-        print(f"WARNING: parameters were tuned with metric='{p['metric']}' but METRIC='{METRIC}'.")
-    if not p.get("passed_tan_check", True):
-        print("WARNING: this setting did NOT pass the Tan check in the sweep.")
-    if not p.get("beats_raw_on_triplets", True):
-        print("WARNING: in the sweep this setting did not improve batch-matched triplet accuracy "
-              "over raw UCE; raw UCE may be the better space for distances.")
-    return kwargs
-
-
-def load_precomputed_harmony(combined, npy_path, obs_names_path=None):
-    """Load the Harmony embedding saved by harmony_hyperparam_sweep.py --apply-best
-    (X_uce_harmony_best.npy + obs_names.txt) into .obsm['X_uce_harmony'], matching
-    rows to combined.obs_names by cell ID. Raises if any cell is missing."""
-    folder = os.path.dirname(os.path.abspath(npy_path))
-    if obs_names_path is None:
-        obs_names_path = os.path.join(folder, "obs_names.txt")
-    if not os.path.exists(obs_names_path):
-        raise FileNotFoundError(f"Cell-ID file not found: {obs_names_path}. Pass it with "
-                                f"--harmony-obs-names.")
-
-    Z = np.load(npy_path)
-    ids = np.loadtxt(obs_names_path, dtype=str, delimiter="\t", ndmin=1)
-    if Z.shape[0] != len(ids):
-        raise ValueError(f"{npy_path} has {Z.shape[0]} rows but {obs_names_path} lists "
-                         f"{len(ids)} cell IDs; they must come from the same sweep run.")
-    if len(set(ids)) != len(ids):
-        raise ValueError(f"{obs_names_path} contains duplicate cell IDs.")
-
-    pos = {c: i for i, c in enumerate(ids)}
-    missing = [c for c in combined.obs_names if c not in pos]
-    if missing:
-        raise ValueError(
-            f"{len(missing)} of {combined.n_obs} cells are not in the precomputed embedding "
-            f"(e.g. {missing[:3]}). The sweep must have been run on the combined AnnData built "
-            f"from the same DATASET_PATHS, in the same order, so the cell IDs match.")
-    extra = len(ids) - combined.n_obs
-    if extra:
-        print(f"NOTE: the precomputed embedding has {extra} cells that are not in this run; "
-              f"they are ignored.")
-
-    combined.obsm["X_uce_harmony"] = Z[[pos[c] for c in combined.obs_names]]
-    print(f"Loaded precomputed Harmony embedding from {npy_path}: "
-          f"{combined.obsm['X_uce_harmony'].shape[1]} dims for {combined.n_obs} cells "
-          f"(Harmony was NOT re-run).")
-
-    params_path = os.path.join(folder, "best_params.json")
-    if os.path.exists(params_path):
-        with open(params_path) as f:
-            p = json.load(f)
-        print(f"Settings from {params_path}: covariates={p.get('covariates')}, "
-              f"theta={p.get('theta')}, lambda={p.get('lamb')}, sigma={p.get('sigma')}, "
-              f"n_pcs={p.get('n_pcs')}")
-        if p.get("n_pcs"):
-            print(f"NOTE: the sweep ran Harmony on {p['n_pcs']} PCs, so all distances in this "
-                  f"run are measured in that {p['n_pcs']}-d space, not the 1280-d UCE space.")
-        if p.get("metric") and p["metric"] != METRIC:
-            print(f"WARNING: the sweep used metric='{p['metric']}' but METRIC='{METRIC}'.")
-        if not p.get("beats_raw_on_triplets", True):
-            print("WARNING: in the sweep this setting did not improve batch-matched triplet "
-                  "accuracy over raw UCE; raw UCE may be the better space for distances.")
-        combined.uns["harmony_source"] = {"embedding": os.path.abspath(npy_path),
-                                          "params": os.path.abspath(params_path)}
-    else:
-        print(f"NOTE: no best_params.json next to {npy_path}; can't report which settings "
-              f"produced it.")
-        combined.uns["harmony_source"] = {"embedding": os.path.abspath(npy_path)}
-    return combined
-
-
-def run_harmony_integration(combined, batch_key="species", use_rep="X_uce",
-                             combine_keys=False, theta=None, lamb=None,
-                             sigma=0.1, nclust=None, max_iter_harmony=HARMONY_MAX_ITER, epsilon_harmony=HARMONY_EPSILON,
-                             n_pcs=0, random_state=0):
-    """
-    Run Harmony on the UCE embeddings directly (not on a PCA reduction —
-    X_uce is already a compact learned representation, so Harmony is run
-    on it as-is). Calls harmonypy directly rather than
-    scanpy.external.pp.harmony_integrate, since that wrapper's unconditional
-    output transpose is broken for current harmonypy versions (see note in
-    the function body). Stores the result in .obsm["X_uce_harmony"].
-
-    batch_key: a single .obs column name, or a list of them.
-    combine_keys: only relevant if batch_key is a list with 2+ entries.
-        If True, the listed columns are combined into one composite column
-        (e.g. species + study -> "human_study1") and Harmony integrates on
-        that single column, treating every unique combination as its own
-        batch (captures interaction effects). If False, all keys are
-        passed to Harmony as separate covariates instead.
-
-    Requires the 'harmonypy' package: pip install harmonypy
-    """
-    batch_keys = [batch_key] if isinstance(batch_key, str) else list(batch_key)
-    missing = [k for k in batch_keys if k not in combined.obs]
-    if missing:
-        raise ValueError(f"HARMONY_BATCH_KEY column(s) not found in .obs: "
-                          f"{missing} (available: {list(combined.obs.columns)})")
-
-    if combine_keys and len(batch_keys) > 1:
-        combined_col = "_".join(batch_keys) + "_combined"
-        combined.obs[combined_col] = combined.obs[batch_keys].astype(str).agg("_".join, axis=1)
-        n_combos = combined.obs[combined_col].nunique()
-        print(f"Combined {batch_keys} into '{combined_col}' "
-              f"({n_combos} unique combinations). Integrating on this "
-              f"single composite column.")
-        small_combos = combined.obs[combined_col].value_counts()
-        small_combos = small_combos[small_combos < 10]
-        if len(small_combos):
-            print(f"WARNING: {len(small_combos)} combination(s) have fewer "
-                  f"than 10 cells — Harmony correction quality for those "
-                  f"groups may be poor:\n{small_combos}")
-        harmony_keys = [combined_col]
-    else:
-        harmony_keys = batch_keys
-
-    # NOTE: we deliberately do NOT use scanpy.external.pp.harmony_integrate
-    # here. That wrapper unconditionally transposes harmonypy's output
-    # (Z_corr.T), which was correct for harmonypy <0.1.0 (dims x cells) but
-    # is WRONG for harmonypy >=0.1.0, which already returns Z_corr as
-    # (cells x dims) — see https://github.com/scverse/scanpy/issues/3940.
-    # Calling harmonypy directly and checking the actual shape avoids
-    # depending on which harmonypy version happens to be installed.
-    try:
-        import harmonypy
-    except ImportError:
-        raise ImportError(
-            "Harmony integration requires the 'harmonypy' package. "
-            "Install it with: pip install harmonypy"
-        )
-
+def center_by_study_celltype_aware(combined, use_rep="X_uce", ct_key="broad_cell_type",
+                                   study_key="study", out_rep="X_uce_study_ctcentered",
+                                   min_cells=20):
+    """Subtract one shift vector per study, estimated within cell types.
+    Each study's shift = mean over its shared cell types (equal weight) of
+    (study's centroid for that type - cross-study centroid for that type)."""
     X = np.asarray(combined.obsm[use_rep], dtype=np.float64)
-    if n_pcs:
-        from sklearn.decomposition import PCA
-        pca = PCA(n_components=n_pcs, random_state=random_state).fit(X)
-        X = pca.transform(X)
-        print(f"Running Harmony on the top {n_pcs} PCs of {use_rep} "
-              f"({100 * pca.explained_variance_ratio_.sum():.1f}% variance), as in the sweep.")
-    n_keys = len(harmony_keys)
-    ho = harmonypy.run_harmony(
-        X, combined.obs, harmony_keys,
-        theta=None if theta is None else [theta] * n_keys,
-        lamb=None if lamb is None else [lamb] * n_keys,
-        sigma=sigma,
-        nclust=nclust,
-        max_iter_harmony=max_iter_harmony,
-        epsilon_harmony=epsilon_harmony,
-        random_state=random_state,
-    )
-    conv = harmony_convergence(ho, max_iter_harmony, epsilon_harmony)
-    combined.uns["harmony_convergence"] = conv
-    if conv["converged"]:
-        print(f"Harmony converged after {conv['n_iter']} iterations "
-              f"(relative objective change < {epsilon_harmony:g}).")
-    else:
-        print(f"WARNING: Harmony did NOT converge: stopped at the {max_iter_harmony}-iteration cap "
-              f"(last relative objective change {conv['last_rel_change']:.2e}, threshold "
-              f"{epsilon_harmony:g}). Raise HARMONY_MAX_ITER.")
-    Z = np.asarray(ho.Z_corr)
-    n_cells = combined.n_obs
+    study = combined.obs[study_key].astype(str).to_numpy()
+    ct = combined.obs[ct_key].astype(str).to_numpy()
+    offsets, shared = _study_celltype_offsets(X, study, ct, min_cells)
+    _report_shared(shared, offsets, study, ct_key)
 
-    if Z.shape[0] == n_cells:
-        corrected = Z  # already (cells x dims) — harmonypy >=0.1.0
-    elif Z.shape[1] == n_cells:
-        corrected = Z.T  # (dims x cells) — older harmonypy, needs transpose
-        print("Detected older harmonypy output orientation (dims x cells) — transposed.")
-    else:
-        raise ValueError(
-            f"harmonypy output shape {Z.shape} doesn't match n_cells "
-            f"({n_cells}) on either axis — can't determine correct "
-            f"orientation. This may indicate a harmonypy version with a "
-            f"different output format than expected; inspect ho.Z_corr "
-            f"manually."
-        )
-    combined.obsm["X_uce_harmony"] = corrected
-    print(f"Harmony integration complete via harmonypy "
-          f"(batch_key(s)={harmony_keys}). Stored in .obsm['X_uce_harmony'] "
-          f"with shape {corrected.shape}.")
-
+    Xc = X.copy()
+    for s in np.unique(study):
+        vecs = [o[3] for o in offsets if o[0] == s]
+        if vecs:
+            Xc[study == s] -= np.mean(vecs, axis=0)
+    combined.obsm[out_rep] = Xc.astype(np.float32)
+    print(f"Cell-type-aware study centering ({ct_key}): {use_rep} -> .obsm['{out_rep}']")
     return combined
 
+
+def project_out_study_subspace(combined, use_rep="X_uce", ct_key="broad_cell_type",
+                               study_key="study", out_rep="X_uce_study_projected",
+                               n_dims=None, var_frac=0.9, min_cells=20):
+    """Remove the directions along which studies differ within cell types.
+    Stacks all (study, cell type) offset vectors, takes their top singular
+    directions (n_dims, or enough to explain var_frac of the offsets), and
+    projects those directions out of every cell around the global mean.
+    The removed directions are kept in .uns[f'{out_rep}_directions']."""
+    X = np.asarray(combined.obsm[use_rep], dtype=np.float64)
+    study = combined.obs[study_key].astype(str).to_numpy()
+    ct = combined.obs[ct_key].astype(str).to_numpy()
+    offsets, shared = _study_celltype_offsets(X, study, ct, min_cells)
+    _report_shared(shared, offsets, study, ct_key)
+    if not offsets:
+        raise ValueError("No cell type is shared by 2+ studies; nothing to estimate from.")
+
+    D = np.stack([o[3] for o in offsets])
+    _, S, Vt = np.linalg.svd(D, full_matrices=False)
+    frac = S ** 2 / (S ** 2).sum()
+    k = n_dims or int(np.searchsorted(np.cumsum(frac), var_frac) + 1)
+    k = min(k, len(S))
+    V = Vt[:k].T
+
+    mu = X.mean(axis=0, keepdims=True)
+    removed = np.linalg.norm((X - mu) @ V, axis=1) ** 2
+    total = np.linalg.norm(X - mu, axis=1) ** 2
+    Xp = X - (X - mu) @ V @ V.T
+    combined.obsm[out_rep] = Xp.astype(np.float32)
+    combined.uns[f"{out_rep}_directions"] = V.astype(np.float32)
+    print(f"Projected out {k} study direction(s) ({100 * frac[:k].sum():.1f}% of the "
+          f"within-cell-type study offsets; {100 * removed.sum() / total.sum():.2f}% of "
+          f"total cell variance): {use_rep} -> .obsm['{out_rep}']")
+    return combined
+
+
+def run_study_correction(combined, method, use_rep="X_uce"):
+    """Apply one study correction ("mean", "celltype" or "project") to
+    .obsm[use_rep], writing .obsm[STUDY_CORRECTION_REPS[method]]."""
+    out_rep = STUDY_CORRECTION_REPS[method]
+    if method == "mean":
+        return center_by_group(combined, "study", use_rep=use_rep, out_rep=out_rep)
+    if method == "celltype":
+        return center_by_study_celltype_aware(
+            combined, use_rep=use_rep, ct_key=STUDY_CORRECTION_CT_KEY, out_rep=out_rep,
+            min_cells=STUDY_CORRECTION_MIN_CELLS)
+    if method == "project":
+        return project_out_study_subspace(
+            combined, use_rep=use_rep, ct_key=STUDY_CORRECTION_CT_KEY, out_rep=out_rep,
+            n_dims=STUDY_PROJECTION_N_DIMS, var_frac=STUDY_PROJECTION_VAR_FRAC,
+            min_cells=STUDY_CORRECTION_MIN_CELLS)
+    raise ValueError(f"Unknown study correction '{method}'. "
+                     f"Use one of: none, {', '.join(STUDY_CORRECTION_REPS)}.")
+
+
+def apply_study_correction(combined, method, center_species):
+    """Apply the chosen study correction, then optionally species centering.
+    Returns (combined, rep name to use downstream, plot-title suffix)."""
+    print(f"\n--- Study correction: {method} ---")
+    rep, parts = "X_uce", []
+    if method != "none":
+        combined = run_study_correction(combined, method)
+        rep = STUDY_CORRECTION_REPS[method]
+        parts.append(STUDY_CORRECTION_LABELS[method])
+    if center_species:
+        n_studies_per_species = combined.obs.groupby("species", observed=True)["study"].nunique()
+        if method != "none" and (n_studies_per_species <= 1).all():
+            print("NOTE: every species comes from a single study, so species centering after "
+                  "the study correction removes each study's remaining mean shift as well. "
+                  "Use --no-center-species for a study-only correction.")
+        out_rep = "X_uce_centered" if rep == "X_uce" else f"{rep}_species_centered"
+        combined = center_by_group(combined, "species", use_rep=rep, out_rep=out_rep)
+        rep = out_rep
+        parts.append("species-centered")
+    label = f" ({', '.join(parts)})" if parts else ""
+    print(f"Distances, heatmaps, pairwise files and UMAP use .obsm['{rep}'].")
+    return combined, rep, label
+
+
+def add_comparison_reps(combined, chosen):
+    """Compute every study correction other than `chosen` (from raw X_uce) so
+    the diagnostics can compare them. Returns (combined, list of rep names)."""
+    added = []
+    for method in STUDY_CORRECTION_REPS:
+        if method == chosen:
+            continue
+        print(f"\n(For comparison only) study correction: {method}")
+        combined = run_study_correction(combined, method)
+        added.append(STUDY_CORRECTION_REPS[method])
+    return combined, added
+
+
+# ------------------------------ ordering helpers -----------------------------
 
 def _make_rank_lookup(order_list, label_for_warning):
     """
@@ -705,6 +649,8 @@ def resolve_heatmap_cell_types(combined, level, selected):
     return keep
 
 
+# ------------------------------ distances & scores ---------------------------
+
 def centroid_distance_matrix(combined, metric="cosine", use_rep="X_uce",
                               species_order=None, cell_type_level="specific",
                               cell_types=None, cell_type_order=None):
@@ -714,8 +660,8 @@ def centroid_distance_matrix(combined, metric="cosine", use_rep="X_uce",
     together before averaging — i.e. this collapses dataset as a grouping
     dimension entirely.
 
-    use_rep: which .obsm key to compute distances from — "X_uce" (raw),
-    "X_uce_centered" (after center_by_species()) or "X_uce_harmony".
+    use_rep: which .obsm key to compute distances from — "X_uce" (raw) or
+    one of the study-corrected / species-centered embeddings.
 
     cell_type_level: "specific" (cell_type_std) or "broad" (broad_cell_type).
     At the broad level, cells with broad_cell_type "unassigned" are dropped.
@@ -837,6 +783,28 @@ def same_vs_different_type_scores(combined, metric="cosine", max_cells_per_group
     return same_type_dists, diff_type_dists, ratio
 
 
+def pick_diagnostic_study(combined, study_name=None):
+    """Return study_name if given (after checking it exists), else the study
+    with the most distinct species (ties broken alphabetically)."""
+    if study_name is None:
+        species_per_study = combined.obs.groupby("study", observed=True)["species"].nunique()
+        candidates = species_per_study[species_per_study > 1]
+        if candidates.empty:
+            raise ValueError(
+                "No study in your data profiles more than one species — "
+                "can't build a study-controlled subset. Set DIAGNOSTIC_STUDY "
+                "explicitly if this is wrong, or skip this diagnostic."
+            )
+        top_studies = candidates[candidates == candidates.max()].sort_index()
+        study_name = top_studies.index[0]
+        print(f"DIAGNOSTIC_STUDY not set — auto-picked study '{study_name}' "
+              f"({candidates[study_name]} species) as the study-controlled subset.")
+    if study_name not in set(combined.obs["study"]):
+        raise ValueError(f"study_name '{study_name}' not found in .obs['study']. "
+                          f"Available: {sorted(combined.obs['study'].unique())}")
+    return study_name
+
+
 def study_controlled_diagnostic(combined, study_name=None, metric="cosine",
                                  max_cells_per_group=500, reps_to_compare=None):
     """
@@ -859,42 +827,19 @@ def study_controlled_diagnostic(combined, study_name=None, metric="cosine",
     real species/cell-type biology rather than a study artifact.
 
     study_name: which combined.obs["study"] value defines the
-        study-controlled subset. If None, auto-picks the study with the
-        most distinct species among its datasets (ties broken
-        alphabetically) and prints what it picked. Raises if the chosen
-        study only has one species (nothing to isolate).
+        study-controlled subset. If None, auto-picks (see
+        pick_diagnostic_study). Raises if the chosen study only has one
+        species (nothing to isolate).
     reps_to_compare: list of .obsm keys to compute the diagnostic for. If
-        None, uses every rep in combined.obsm that is one of
-        ["X_uce", "X_uce_centered", "X_uce_study_centered",
-                              "X_uce_study_species_centered", "X_uce_harmony"] and is actually
-        present, in that order.
+        None, uses every .obsm key starting with "X_uce".
 
     Returns a pandas DataFrame with one row per rep, comparing the
     full-dataset ratio to the study-controlled ratio.
     """
     if reps_to_compare is None:
-        reps_to_compare = [r for r in ["X_uce", "X_uce_centered", "X_uce_study_centered",
-                              "X_uce_study_species_centered", "X_uce_harmony"]
-                            if r in combined.obsm]
+        reps_to_compare = [r for r in combined.obsm if r.startswith("X_uce")]
 
-    if study_name is None:
-        species_per_study = combined.obs.groupby("study")["species"].nunique()
-        candidates = species_per_study[species_per_study > 1]
-        if candidates.empty:
-            raise ValueError(
-                "No study in your data profiles more than one species — "
-                "can't build a study-controlled subset. Set DIAGNOSTIC_STUDY "
-                "explicitly if this is wrong, or skip this diagnostic."
-            )
-        # ties broken alphabetically by study name
-        top_studies = candidates[candidates == candidates.max()].sort_index()
-        study_name = top_studies.index[0]
-        print(f"DIAGNOSTIC_STUDY not set — auto-picked study '{study_name}' "
-              f"({candidates[study_name]} species) as the study-controlled subset.")
-
-    if study_name not in set(combined.obs["study"]):
-        raise ValueError(f"study_name '{study_name}' not found in .obs['study']. "
-                          f"Available: {sorted(combined.obs['study'].unique())}")
+    study_name = pick_diagnostic_study(combined, study_name)
 
     sub = combined[combined.obs["study"] == study_name].copy()
     n_species_sub = sub.obs["species"].nunique()
@@ -911,7 +856,7 @@ def study_controlled_diagnostic(combined, study_name=None, metric="cosine",
             f"data — there's nothing to isolate species separation from "
             f"here. Pick a different DIAGNOSTIC_STUDY."
         )
-    per_species_datasets = sub.obs.groupby("species")["dataset"].nunique()
+    per_species_datasets = sub.obs.groupby("species", observed=True)["dataset"].nunique()
     if (per_species_datasets > 1).any():
         print("NOTE: some species in this subset have >1 dataset, so "
               "'same cell type, different dataset' pairs within the subset "
@@ -958,6 +903,73 @@ def study_controlled_diagnostic(combined, study_name=None, metric="cosine",
     )
     return result
 
+
+def mixing_within_celltype(combined, rep="X_uce", batch_key="study",
+                           ct_key="broad_cell_type", k=30, metric="cosine",
+                           max_cells_per_type=5000, seed=0):
+    """For each cell type, the fraction of each cell's k nearest neighbours
+    (within that cell type) that come from a different batch, divided by the
+    fraction expected if batches were randomly mixed. Averaged per cell type.
+    1 = random mixing, 0 = complete separation. Cell types found in only one
+    batch are skipped."""
+    rng = np.random.default_rng(seed)
+    X_all = np.asarray(combined.obsm[rep])
+    b_all = combined.obs[batch_key].astype(str).to_numpy()
+    ct_all = combined.obs[ct_key].astype(str).to_numpy()
+    rows = []
+    for c in sorted(set(ct_all) - SKIP_LABELS):
+        idx = np.flatnonzero(ct_all == c)
+        if len(np.unique(b_all[idx])) < 2 or len(idx) <= k:
+            continue
+        if len(idx) > max_cells_per_type:
+            idx = rng.choice(idx, max_cells_per_type, replace=False)
+        X, b = X_all[idx], b_all[idx]
+        nn = NearestNeighbors(n_neighbors=k + 1, metric=metric).fit(X)
+        nbr = nn.kneighbors(X, return_distance=False)[:, 1:]
+        observed = (b[nbr] != b[:, None]).mean(axis=1)
+        p = pd.Series(b).value_counts(normalize=True)
+        expected = 1 - p[b].to_numpy()  # chance a random other cell is another batch
+        rows.append({"cell_type": c, "n_cells": len(idx), "n_batches": len(p),
+                     "mixing_score": float(observed.mean() / expected.mean())})
+    return pd.DataFrame(rows)
+
+
+def run_mixing_checks(combined, reps, study_name=None, metric="cosine"):
+    """For each rep: study mixing within cell types across all data (want
+    higher after correction), and species mixing within cell types inside the
+    diagnostic study (want it to stay low — that's biology, not batch).
+    Returns (per-cell-type table, one-row-per-rep summary)."""
+    study_name = pick_diagnostic_study(combined, study_name)
+    sub = combined[combined.obs["study"] == study_name]
+    checks = [("study mixing (all data)", combined, "study"),
+              (f"species mixing (within {study_name})", sub, "species")]
+    detail, summary = [], []
+    for rep in reps:
+        row = {"rep": rep}
+        for check, data, batch_key in checks:
+            t = mixing_within_celltype(data, rep=rep, batch_key=batch_key,
+                                       ct_key=MIXING_CT_KEY, k=MIXING_K, metric=metric,
+                                       max_cells_per_type=MIXING_MAX_CELLS_PER_TYPE)
+            if t.empty:
+                row[check] = np.nan
+                continue
+            t.insert(0, "check", check)
+            t.insert(0, "rep", rep)
+            detail.append(t)
+            row[check] = float(np.average(t["mixing_score"], weights=t["n_cells"]))
+        summary.append(row)
+    detail = pd.concat(detail, ignore_index=True) if detail else pd.DataFrame()
+    summary = pd.DataFrame(summary)
+    print(f"\n=== Mixing within {MIXING_CT_KEY} (1 = random, 0 = separated; "
+          f"cell-weighted mean over cell types) ===")
+    print(summary.to_string(index=False, float_format=lambda v: f"{v:.3f}"))
+    print("Want: study mixing up relative to X_uce; species mixing within "
+          f"{study_name} staying low. If species mixing rises a lot, the correction "
+          "is removing species biology along with the batch effect.")
+    return detail, summary
+
+
+# ------------------------------ plots ----------------------------------------
 
 def plot_heatmap(dist_df, out_path, title="UCE centroid distances: species | cell type"):
     fig, ax = plt.subplots(figsize=(0.55 * len(dist_df) + 3, 0.55 * len(dist_df) + 3))
@@ -1028,53 +1040,7 @@ def plot_umap(combined, out_path, use_rep="X_uce"):
     print(f"Saved UMAP to {out_path}")
 
 
-def parse_args():
-    p = argparse.ArgumentParser(
-        description="Compare UCE embedding distances across species and cell types.")
-    p.add_argument("--harmony-params", default=HARMONY_PARAMS_JSON,
-                   help="best_params.json from harmony_hyperparam_sweep.py (re-runs Harmony "
-                        "with those settings)")
-    p.add_argument("--harmony-embedding", default=HARMONY_EMBEDDING_NPY,
-                   help="X_uce_harmony_best.npy from the sweep's --apply-best; used as-is "
-                        "instead of re-running Harmony")
-    p.add_argument("--harmony-obs-names", default=None,
-                   help="Cell-ID file for --harmony-embedding (default: obs_names.txt in the "
-                        "same folder)")
-    p.add_argument("--heatmap-level", choices=sorted(LEVEL_COLS), default=HEATMAP_LEVEL,
-                   help="Draw heatmaps at the 'specific' or 'broad' cell type level "
-                        f"(default: HEATMAP_LEVEL = '{HEATMAP_LEVEL}')")
-    p.add_argument("--heatmap-cell-types", nargs="+", default=HEATMAP_CELL_TYPES,
-                   metavar="CELL_TYPE",
-                   help="Only show these cell types in the heatmaps (names at the "
-                        "--heatmap-level level; shown in the order given). "
-                        "Default: HEATMAP_CELL_TYPES (None = all)")
-    p.add_argument("--center", choices=["none", "species", "study", "both"], default=None,
-                   help="Mean-centering to apply (overrides CENTER_BY_SPECIES / "
-                        "CENTER_BY_STUDY; 'both' = study first, then species)")
-    p.add_argument("--no-relabel", action="store_true",
-                   help="Skip CELL_TYPE_RELABEL (e.g. keep 'invasive' separate from 'evt')")
-    p.add_argument("--pairwise-levels", nargs="+", default=PAIRWISE_LEVELS,
-                   choices=sorted(LEVEL_COLS) + ["none"],
-                   help="Which pairwise distance files to write: 'specific', 'broad', both, "
-                        f"or 'none' (default: PAIRWISE_LEVELS = {PAIRWISE_LEVELS})")
-    return p.parse_args()
-
-
-def add_broad_cell_type(combined, broad_map):
-    """Map cell_type_std to a broad class in .obs['broad_cell_type'].
-    Fine types missing from broad_map become 'unassigned' (reported, then skipped
-    in broad-level heatmaps and the broad pairwise file)."""
-    combined.obs["broad_cell_type"] = (combined.obs["cell_type_std"].astype(str)
-                                       .map(broad_map).fillna("unassigned"))
-    unmapped = combined.obs.loc[combined.obs["broad_cell_type"] == "unassigned",
-                                "cell_type_std"].value_counts()
-    if len(unmapped):
-        print(f"WARNING: {len(unmapped)} cell type(s) have no entry in BROAD_CELL_TYPES and "
-              f"will be skipped at the broad level:\n{unmapped.to_string()}")
-    print("Cells per broad cell type:\n"
-          + combined.obs["broad_cell_type"].value_counts().to_string())
-    return combined
-
+# ------------------------------ pairwise export ------------------------------
 
 def _sample_evenly_by_species(obs_sub, max_cells, rng):
     """Up to max_cells positions from obs_sub, split as evenly as possible
@@ -1200,54 +1166,56 @@ def write_pairwise_distances_by_cell_type(combined, use_rep, out_path, broad_map
     return summary
 
 
+# ------------------------------ main -----------------------------------------
+
+def parse_args():
+    p = argparse.ArgumentParser(
+        description="Compare UCE embedding distances across species and cell types.")
+    p.add_argument("--study-correction", choices=["none"] + list(STUDY_CORRECTION_REPS),
+                   default=STUDY_CORRECTION,
+                   help=f"Study batch correction (default: STUDY_CORRECTION = "
+                        f"'{STUDY_CORRECTION}')")
+    p.add_argument("--center-species", action=argparse.BooleanOptionalAction,
+                   default=CENTER_BY_SPECIES,
+                   help="Mean-center each species after the study correction "
+                        f"(default: CENTER_BY_SPECIES = {CENTER_BY_SPECIES})")
+    p.add_argument("--no-compare", action="store_true",
+                   help="Don't compute the other study corrections for the diagnostic and "
+                        "mixing tables")
+    p.add_argument("--heatmap-level", choices=sorted(LEVEL_COLS), default=HEATMAP_LEVEL,
+                   help="Draw heatmaps at the 'specific' or 'broad' cell type level "
+                        f"(default: HEATMAP_LEVEL = '{HEATMAP_LEVEL}')")
+    p.add_argument("--heatmap-cell-types", nargs="+", default=HEATMAP_CELL_TYPES,
+                   metavar="CELL_TYPE",
+                   help="Only show these cell types in the heatmaps (names at the "
+                        "--heatmap-level level; shown in the order given). "
+                        "Default: HEATMAP_CELL_TYPES (None = all)")
+    p.add_argument("--no-relabel", action="store_true",
+                   help="Skip CELL_TYPE_RELABEL (e.g. keep 'invasive' separate from 'evt')")
+    p.add_argument("--pairwise-levels", nargs="+", default=PAIRWISE_LEVELS,
+                   choices=sorted(LEVEL_COLS) + ["none"],
+                   help="Which pairwise distance files to write: 'specific', 'broad', both, "
+                        f"or 'none' (default: PAIRWISE_LEVELS = {PAIRWISE_LEVELS})")
+    return p.parse_args()
+
+
 def main():
     args = parse_args()
+    os.makedirs(os.path.dirname(os.path.abspath(OUT_PREFIX)), exist_ok=True)
     relabel = CELL_TYPE_RELABEL if (RELABEL_CELL_TYPES and not args.no_relabel) else None
     combined = load_and_merge(DATASET_PATHS, CELL_TYPE_COLS, SPECIES, STUDY, TECHNOLOGY,
                               relabel=relabel)
     combined = add_broad_cell_type(combined, BROAD_CELL_TYPES)
 
-    if args.center is None:
-        center_study, center_species = CENTER_BY_STUDY, CENTER_BY_SPECIES
-    else:
-        center_study = args.center in ("study", "both")
-        center_species = args.center in ("species", "both")
-    centering_on = center_study or center_species
+    # --- Study correction (+ optional species centering) ---
+    combined, use_rep, title_suffix = apply_study_correction(
+        combined, args.study_correction, args.center_species)
 
-    use_rep = "X_uce"
-    use_harmony = USE_HARMONY
-    harmony_label = " (Harmony-integrated)"
-    center_label = ""
-    if args.harmony_embedding:
-        if args.harmony_params:
-            print("NOTE: --harmony-embedding given, so --harmony-params is ignored "
-                  "(Harmony is not re-run).")
-        if centering_on:
-            print("Using the precomputed Harmony embedding; study/species centering is skipped.")
-        combined = load_precomputed_harmony(combined, args.harmony_embedding,
-                                            args.harmony_obs_names)
-        use_rep = "X_uce_harmony"
-        use_harmony = True
-        harmony_label = " (Harmony, precomputed from sweep)"
-    else:
-        harmony_kwargs = dict(batch_key=HARMONY_BATCH_KEY, combine_keys=USE_COMBINED_BATCH_KEY)
-        if args.harmony_params:
-            harmony_kwargs = load_harmony_params(args.harmony_params)
-            use_harmony = True
-            harmony_label = " (Harmony, tuned)"
-            with open(f"{OUT_PREFIX}_harmony_params_used.json", "w") as f:
-                json.dump({"source": args.harmony_params, **harmony_kwargs}, f, indent=2)
-
-        if use_harmony:
-            if centering_on:
-                print("Both Harmony and study/species centering are on — "
-                      "running Harmony only and skipping centering, since "
-                      "combining both is usually redundant.")
-            combined = run_harmony_integration(combined, use_rep=use_rep, **harmony_kwargs)
-            use_rep = "X_uce_harmony"
-        elif centering_on:
-            combined, use_rep, center_label = apply_centering(combined, center_study,
-                                                              center_species)
+    comparison_reps = []
+    if COMPARE_STUDY_CORRECTIONS and not args.no_compare:
+        combined, comparison_reps = add_comparison_reps(combined, args.study_correction)
+    reps_to_compare = list(dict.fromkeys(["X_uce"] + [r for r in combined.obsm
+                                                      if r.startswith("X_uce")]))
 
     # --- Pairwise cell-cell distance files (specific and/or broad) ---
     pairwise_levels = [] if "none" in args.pairwise_levels else list(dict.fromkeys(args.pairwise_levels))
@@ -1262,7 +1230,7 @@ def main():
                 broad_map=BROAD_CELL_TYPES, level=level, metric=METRIC,
                 max_cells=max_cells, chunk_rows=PAIRWISE_CHUNK_ROWS, seed=PAIRWISE_SEED)
 
-    # Full specific-level centroid matrix (all cell types), as before.
+    # Full specific-level centroid matrix (all cell types).
     dist_df = centroid_distance_matrix(combined, metric=METRIC, use_rep=use_rep,
                                         species_order=SPECIES_PHYLO_ORDER)
     dist_df.to_csv(f"{OUT_PREFIX}_centroid_distances.csv")
@@ -1271,15 +1239,25 @@ def main():
     same_vs_different_type_scores(combined, metric=METRIC, use_rep=use_rep)
 
     diagnostic_df = study_controlled_diagnostic(
-        combined, study_name=DIAGNOSTIC_STUDY, metric=METRIC)
+        combined, study_name=DIAGNOSTIC_STUDY, metric=METRIC,
+        reps_to_compare=reps_to_compare)
     diagnostic_df.to_csv(f"{OUT_PREFIX}_study_controlled_diagnostic.csv", index=False)
     print(f"Saved study-controlled diagnostic to "
           f"{OUT_PREFIX}_study_controlled_diagnostic.csv")
 
-    if use_harmony:
-        title_suffix = harmony_label
-    else:
-        title_suffix = center_label
+    # --- Mixing check: study mixing up, species within the diagnostic study kept ---
+    if RUN_MIXING_CHECK:
+        mix_detail, mix_summary = run_mixing_checks(
+            combined, reps_to_compare, study_name=DIAGNOSTIC_STUDY, metric=METRIC)
+        mix_detail.to_csv(f"{OUT_PREFIX}_mixing_by_celltype.csv", index=False)
+        mix_summary.to_csv(f"{OUT_PREFIX}_mixing_summary.csv", index=False)
+        print(f"Saved mixing tables to {OUT_PREFIX}_mixing_summary.csv and "
+              f"{OUT_PREFIX}_mixing_by_celltype.csv")
+
+    # Comparison-only embeddings aren't needed past this point.
+    for rep in comparison_reps:
+        del combined.obsm[rep]
+        combined.uns.pop(f"{rep}_directions", None)
 
     # --- Heatmaps: specific or broad level, optionally a selected subset ---
     heatmap_level = args.heatmap_level
@@ -1321,6 +1299,10 @@ def main():
 
     plot_umap(combined, f"{OUT_PREFIX}_umap.png", use_rep=use_rep)
 
+    combined.uns["study_correction"] = {"method": args.study_correction,
+                                        "center_species": bool(args.center_species),
+                                        "rep_used": use_rep,
+                                        "ct_key": STUDY_CORRECTION_CT_KEY}
     combined.write_h5ad(f"{OUT_PREFIX}_combined.h5ad")
     print(f"Saved merged AnnData to {OUT_PREFIX}_combined.h5ad")
 

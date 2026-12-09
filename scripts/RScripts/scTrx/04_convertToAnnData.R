@@ -82,8 +82,8 @@ for(currSpecies in speciesnames){
 message("----- TAN DATASETS LOADED -----")
 
 ### Subset to cell types of interest ----
-# keep only mac, endo, evt, invasive, ctb, and stb (using harmonized napierCellTypes names)
-keepCellTypes <- c("Mac", "Endo", "EVT", "Invasive tro", "CTB", "STB")
+#keepCellTypes <- c("Mac", "Endo", "EVT", "Invasive tro", "CTB", "STB")
+keepCellTypes <- c("Mac", "Endo", "STB")
 for(currSpecies in speciesnames){
   presentCellTypes <- intersect(keepCellTypes, unique(as.character(Idents(speciesList[[currSpecies]]))))
   # skip the subset (and warn) if none of the cell types are present, since subset() errors on empty idents
@@ -111,5 +111,6 @@ use_condaenv("/hpc/group/vertgenlab/hailey/software/miniconda3/envs/rEnv", conda
 for(currSpecies in speciesnames){
   message("Converting ", currSpecies, "...", sep = "")
   filename <- paste(currSpecies, ".h5ad", sep = "")
-  as.anndata(x = speciesList[[currSpecies]], file_path = "/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset", file_name = filename, main_layer = "counts", other_layers = NULL)
+  #as.anndata(x = speciesList[[currSpecies]], file_path = "/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoTrophSubset", file_name = filename, main_layer = "counts", other_layers = NULL)
+  as.anndata(x = speciesList[[currSpecies]], file_path = "/work/hcn4/260630_vertCons_wd/scTrx/annDataObjs_MacEndoStbSubset", file_name = filename, main_layer = "counts", other_layers = NULL)
 }
