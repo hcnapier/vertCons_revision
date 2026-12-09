@@ -16,11 +16,17 @@ require(wesanderson)
 
 ## 0.2 Load data ----
 setwd("~/Work/VertGenLab/Projects/vertCons/code/vertCons_revision/scripts/RScripts/rData")
-enrichMat_loss <- readRDS("enrichMat_loss.rds")
+#enrichMat_loss <- readRDS("enrichMat_loss.rds")
+enrichMat_loss_combNodes <- readRDS("enrichMat_loss_combNodes.rds")
+enrichMat_loss <- enrichMat_loss_combNodes
 enrichMat_combNodes <- readRDS("enrichMat_combNodes.rds")
 binomPvalMat_combNodes <- readRDS("binomPvalMat_combNodes.rds")
-binomPvalMat_loss <- readRDS("binomPvalMat_loss.rds")
-MYA_losses <- c(10, 15, 20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430)
+#binomPvalMat_loss <- readRDS("binomPvalMat_loss.rds")
+binomPvalMat_loss_combNodes <- readRDS("binomPvalMat_loss_combNodes.rds")
+binomPvalMat_loss <- binomPvalMat_loss_combNodes
+#MYA_losses <- c(10, 15, 20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430)
+MYA_losses_combNodes <- c(20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430)
+MYA_losses <- MYA_losses_combNodes
 MYA <- c(20, 30, 45, 75, 85, 87, 95, 100, 160, 180, 320, 350, 415, 430, 560)
 
 # 1.0 Process data for scatterplot ----
@@ -36,7 +42,7 @@ combNodeEnr_long$nodeName <- str_remove_all(combNodeEnr_long$nodeName, "Node")
 lossPval_long$nodeName <- str_remove_all(lossPval_long$nodeName, "Node")
 lossEnr_long$nodeName <- str_remove_all(lossEnr_long$nodeName, "Node")
 combNode_MYA <- data.frame(nodeName = combNodeEnr_long$nodeName %>% unique(), MYA = MYA)
-lossNode_MYA <- data.frame(nodeName = lossEnr_long$nodeName %>% unique() %>% as.integer() %>% sort(), MYA = MYA_losses)
+lossNode_MYA <- data.frame(nodeName = lossEnr_long$nodeName %>% unique(), MYA = MYA_losses)
 lossNode_MYA$nodeName <- as.character(lossNode_MYA$nodeName)
 lossEnr_long <- full_join(lossEnr_long, lossNode_MYA)
 lossPval_long <- full_join(lossPval_long, lossNode_MYA)
@@ -102,14 +108,16 @@ zissou_15 %>% as.character()
 image(1:15, 1, as.matrix(1:15), col = zissou_15, xlab = "Zissou 15-color", ylab = "", yaxt = "n")
 
 ## 3.1 All nodes ----
-ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich)) +
-  geom_point(alpha = 0.5, stroke = 0, size = 3) + 
-  geom_smooth(method = "lm", color = "azure4", se = TRUE) +
-  theme_minimal() 
-
-
 allModel <- lm(gainEnrich ~ lossEnrich, data = gainLoss)
 adjR2 <- summary(allModel)$adj.r.squared
+
+allGainLoss <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich)) +
+  geom_point(alpha = 0.5, stroke = 0, size = 3) + 
+  geom_smooth(method = "lm", color = "blue", se = TRUE) +
+  theme_minimal() + 
+  annotate("text", x = 1, y =1.75,
+           label = sprintf('bold("Adj." ~ R^2 == "%.3f")', adjR2),
+           parse = TRUE)
 
 allGainLoss_MYA <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich, color = MillionYearsAgo)) +
   geom_point(alpha = 0.7, stroke = 0, size = 3) + 
@@ -122,9 +130,12 @@ allGainLoss_MYA <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich, color = 
   labs(x = "pCRE Gain Enrichment Score", 
        y = "pCRE Loss Enrichment Score", 
        color = "MYA")
+allGainLoss_MYA
 
 setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/gainLossCorrPlots")
-ggsave("allGainLossCorr.png", allGainLoss_MYA, width = 6, height = 4, bg = "transparent")
+ggsave("allGainLossCorr_MYA.png", allGainLoss_MYA, width = 6, height = 4, bg = "transparent")
+ggsave("allGainLossCorr.png", allGainLoss, width = 6, height = 4, bg = "transparent")
+
 
 
 ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich, color = MillionYearsAgo)) +
@@ -274,7 +285,7 @@ placentaGainLossCorr <- ggplot(gainLoss, aes(x = gainEnrich, y = lossEnrich)) +
   geom_point(data = placentaPts,
              aes(color = pointColor), size = 3) +
   geom_smooth(data = placentaPts, method = "lm", color = "azure4", fill = "azure4",se = TRUE) + 
-  annotate("text", x = 2.5, y =0.75,
+  annotate("text", x = 1, y =1.75,
            label = sprintf('bold("Adj." ~ R^2 == "%.3f")', adjR2),
            parse = TRUE) +
   theme_minimal() + 
@@ -357,7 +368,3 @@ placentaTurnMag_add <- ggplot(data = recentPlacentaPts, aes(y = avg_turnMag_add,
 placentaTurnMag_add
 setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/gainLossCorrPlots")
 ggsave("placentaTurnMag_add.png", placentaTurnMag_add, width = 3.5, height = 4, bg = "transparent")
-
-
-wilcox.test()
-  
