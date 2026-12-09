@@ -92,9 +92,17 @@ uceMeans <- uceDist %>%
   group_by(color) %>%
   summarise(meanDist = mean(distance, na.rm = TRUE)) 
 
+# Test for normality
+macTest <- downsampleUCEDistances(macFilt, 5)
+endoTest <- downsampleUCEDistances(endoFilt, 5)
+trophTest <- downsampleUCEDistances(trophFilt, 5)
+shapiro.test(macTest$distance)
+shapiro.test(endoTest$distance)
+shapiro.test(trophTest$distance)
+
 # Pairwise tests on mean distance between colors
 pw <- pairwise.wilcox.test(uceDist$distance, uceDist$color,
-                           p.adjust.method = "BH")
+                           p.adjust.method = "BH", paired = TRUE)
 
 sigDF <- as.data.frame(as.table(pw$p.value)) %>%
   filter(!is.na(Freq)) %>%
