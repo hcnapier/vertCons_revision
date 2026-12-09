@@ -519,11 +519,11 @@ legendKey <- turnoverDist %>%
   distinct(ptColor, cellType) %>%
   arrange(cellType)
 
-ggplot(data = turnoverDist) + 
-  geom_smooth(data = turnoverDist, aes(x = meanTurnover, y = meanDist), method = "lm", color = "azure3", fill = "azure3",se = TRUE) + 
-  annotate("text", x = 3.5, y =0.6,
-           label = sprintf('bold("Adj." ~ R^2 == "%.3f")', adjR2),
-           parse = TRUE) +
+turnover_Distance_dotplot <- ggplot(data = turnoverDist) + 
+  geom_smooth(data = turnoverDist, aes(x = meanTurnover, y = meanDist), method = "lm", color = "azure3", fill = "azure3",se = FALSE) + 
+  #annotate("text", x = 3.5, y =0.6,
+           #label = sprintf('bold("Adj." ~ R^2 == "%.3f")', adjR2),
+           #parse = TRUE) +
   geom_point(aes(x = meanTurnover, y = meanDist, color = ptColor), size = 5) + 
   theme_minimal() + 
   labs(x = "Mean pCRE Turnover within Placental Mammals", 
@@ -539,6 +539,8 @@ ggplot(data = turnoverDist) +
         axis.text.y = element_text(face = "bold"), 
         axis.text.x = element_text(face = "bold"), 
         plot.title = element_text(face = "bold", size = 14, hjust = 0.5)) 
+setwd("/hpc/group/vertgenlab/hailey/vertCons/code/vertCons_revision/figures/fig4")
+ggsave("turnover_distance_dotplot.png", turnover_Distance_dotplot, width = 10, height = 4, bg = "transparent")
 
 ## 6.5 Discretized ----
 turnoverDist$turnoverMagnitude <- c("Low Turnover", "Moderate Turnover", "High Turnover")
