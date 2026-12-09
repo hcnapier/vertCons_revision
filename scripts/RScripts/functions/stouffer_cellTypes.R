@@ -2,19 +2,22 @@
 # Hailey Napier
 # 8/6/26
 
-require(dplyr)
+library(dplyr)
+library(stringr)
+
 stouffer_cellTypes <- function(fullDF, pattern, MYA = NULL){
-  tmp <- fullDF %>%
-    filter(str_detect(cellType, pattern))
-  nSubtypes <- length(unique(tmp$cellType))
+  # TRUE for rows whose cellType matches every pattern
+  keep <- Reduce(`&`, lapply(pattern, function(p) str_detect(fullDF$cellType, p)))
+  tmp <- filter(fullDF, keep)
+  
+  nSubtypes <- n_distinct(tmp$cellType)
+  
   outDF <- tmp %>%
-    select(node, zscore) %>%
     group_by(node) %>%
-    summarize(Sum = sum(zscore))
-  outDF$combZscore <- outDF$Sum/sqrt(nSubtypes)
-  outDF$Sum <- NULL
-  outDF$cellType <- pattern
-  if(length(MYA) != 0){
+    summarize(combZscore = sum(zscore) / sqrt(nSubtypes), .groups = "drop") %>%
+    mutate(cellType = paste(pattern, collapse = "_"))
+  
+  if(!is.null(MYA)){
     outDF$MYA <- MYA
   }
   return(outDF)
