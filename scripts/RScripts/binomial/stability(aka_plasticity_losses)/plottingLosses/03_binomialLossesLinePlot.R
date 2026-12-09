@@ -199,7 +199,7 @@ ggplot(innateImmune_binom_loss, aes(x = MYA, y = enrich, color = cellType)) +
 
 
 
-# Innate immune plot for fig 3 ----
+# Innate immune plot for supplement ----
 innateImmune_binom_loss_combNodes$MYA <- c(20,  30,  45,  75,  85,  87,  95, 100, 160, 180, 320, 350, 415, 430)
 innateImmune_binom_loss_combNodes$col <- NA
 for(currNode in innateImmune_binom_loss_combNodes$Node){
@@ -257,4 +257,118 @@ save_fig3_panels <- function(p, file, panel_w = 5, panel_h = 1.25) {
   h <- convertHeight(sum(g$heights), "in", valueOnly = TRUE)
   ggsave(file, g, width = w, height = h, bg = "transparent")
 }
+setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/lossLinePlots")
 save_fig3_panels(innateImmune_subtype_lossPlot, "innateImmune_subtype_lossPlot.png")
+
+
+# Muscle plot for supplement ----
+muscle_binom_loss_combNodes$MYA <- c(20,  30,  45,  75,  85,  87,  95, 100, 160, 180, 320, 350, 415, 430)
+muscle_binom_loss_combNodes$col <- NA
+for(currNode in muscle_binom_loss_combNodes$Node){
+  if(currNode == "H_3"){
+    muscle_binom_loss_combNodes$col[which(muscle_binom_loss_combNodes$Node == currNode)] <- zissou_15[15]
+  }else{
+    muscle_binom_loss_combNodes$col[which(muscle_binom_loss_combNodes$Node == currNode)] <- zissou_15[18-as.numeric(currNode)]
+  }
+}
+muscleSubset <- muscle_binom_loss_combNodes %>%
+  filter(cellType %in% c("cardiomyocyte_adult", "cardiomyocyte_developing", 
+                         "skeletalmyocyte_adult", "skeletalmyocyte_developing", 
+                         "smoothmuscle_adult")) %>% 
+  arrange(cellType, desc(MYA))
+labels = c("cardiomyocyte_adult" = "Cardiomyocyte, Adult", 
+           "cardiomyocyte_developing" = "Cardiomyocyte, Developing", 
+           "skeletalmyocyte_adult" = "Skeletal Myocyte, Adult", 
+           "skeletalmyocyte_developing" = "Skeletal Myocyte, Developing", 
+           "smoothmuscle_adult" = "Smooth Muscle, Adult")
+legend_df <- muscleSubset %>%
+  distinct(MYA, col) %>%
+  arrange(desc(MYA))
+muscle_subtype_lossPlot <- ggplot(muscleSubset, aes(x = MYA, y = enrich)) + 
+  geom_hline(yintercept = 1, linetype = "longdash") + 
+  geom_ribbon(aes(ymin = enrLowerCI, ymax = enrUpperCI, fill = "95% CI"), alpha = 0.8) +
+  scale_x_reverse() +
+  theme_light() +
+  geom_path(aes(group = cellType, color = col), linewidth = 2) + 
+  geom_point(aes(shape = sig, color = col), size = 3, stroke = 2) +
+  scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
+                     labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
+  scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
+  scale_y_continuous(breaks = seq(0.75, 1.25, by=0.25), limits=c(0.75, 1.25)) + 
+  scale_color_discrete(labels = labels) +
+  scale_color_identity(guide = "legend",
+                       name = "MYA",
+                       breaks = legend_df$col,
+                       labels = legend_df$MYA) +
+  labs(title = "Regulatory Losses, Muscle", 
+       x = "Million Years Ago (MYA)", 
+       y = "pCRE Loss Score", 
+       shape = paste0("p < ", 0.05)) + 
+  theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 16), 
+        axis.text.y = element_text(size = 15, face = "bold"), 
+        axis.text.x = element_text(size = 15, face = "bold"), 
+        axis.title.x = element_text(size = 15, face = "bold"), 
+        axis.title.y = element_text(size = 15, face = "bold"),
+        strip.text = element_text(face = "bold", color = "black", size = 15, hjust = 0.5),
+        #strip.background = element_rect(fill = "gray70", color = "white", linewidth = 1),
+        legend.position = "none")+ 
+  facet_wrap(~cellType, 
+             ncol = 1, 
+             labeller = as_labeller(labels)) 
+muscle_subtype_lossPlot
+setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/lossLinePlots")
+save_fig3_panels(muscle_subtype_lossPlot, "muscle_subtype_lossPlot.png")
+
+
+# Neuron plot for supplement ----
+neuron_binom_loss_combNodes$MYA <- c(20,  30,  45,  75,  85,  87,  95, 100, 160, 180, 320, 350, 415, 430)
+neuron_binom_loss_combNodes$col <- NA
+for(currNode in neuron_binom_loss_combNodes$Node){
+  if(currNode == "H_3"){
+    neuron_binom_loss_combNodes$col[which(neuron_binom_loss_combNodes$Node == currNode)] <- zissou_15[15]
+  }else{
+    neuron_binom_loss_combNodes$col[which(neuron_binom_loss_combNodes$Node == currNode)] <- zissou_15[18-as.numeric(currNode)]
+  }
+}
+neuronSubset <- neuron_binom_loss_combNodes %>%
+  filter(cellType %in% c("excitatoryneuron", "inhibitoryneuron")) %>% 
+  arrange(cellType, desc(MYA))
+labels = c("excitatoryneuron" = "Excitatory (Glutamatergic)", 
+           "inhibitoryneuron" = "Inhibitory (GABAergic)")
+legend_df <- neuronSubset %>%
+  distinct(MYA, col) %>%
+  arrange(desc(MYA))
+neuron_subtype_lossPlot <- ggplot(neuronSubset, aes(x = MYA, y = enrich)) + 
+  geom_hline(yintercept = 1, linetype = "longdash") + 
+  geom_ribbon(aes(ymin = enrLowerCI, ymax = enrUpperCI, fill = "95% CI"), alpha = 0.8) +
+  scale_x_reverse() +
+  theme_light() +
+  geom_path(aes(group = cellType, color = col), linewidth = 2) + 
+  geom_point(aes(shape = sig, color = col), size = 3, stroke = 2) +
+  scale_shape_manual(values = c("TRUE" = 16, "FALSE" = 1),
+                     labels = c("TRUE" = "Significant", "FALSE" = "Not significant")) +
+  scale_fill_manual(name = NULL, values = c("95% CI" = "gray70")) +
+  scale_y_continuous(breaks = seq(0.5, 1.5, by=0.5), limits=c(0.5, 1.5)) + 
+  scale_color_discrete(labels = labels) +
+  scale_color_identity(guide = "legend",
+                       name = "MYA",
+                       breaks = legend_df$col,
+                       labels = legend_df$MYA) +
+  labs(title = "Regulatory Losses, Neurons", 
+       x = "Million Years Ago (MYA)", 
+       y = "pCRE Loss Score", 
+       shape = paste0("p < ", 0.05)) + 
+  theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 16), 
+        axis.text.y = element_text(size = 15, face = "bold"), 
+        axis.text.x = element_text(size = 15, face = "bold"), 
+        axis.title.x = element_text(size = 15, face = "bold"), 
+        axis.title.y = element_text(size = 15, face = "bold"),
+        strip.text = element_text(face = "bold", color = "black", size = 15, hjust = 0.5),
+        #strip.background = element_rect(fill = "gray70", color = "white", linewidth = 1),
+        legend.position = "none")+ 
+  facet_wrap(~cellType, 
+             ncol = 1, 
+             labeller = as_labeller(labels)) 
+neuron_subtype_lossPlot
+setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/lossLinePlots")
+save_fig3_panels(neuron_subtype_lossPlot, "neuron_subtype_lossPlot.png")

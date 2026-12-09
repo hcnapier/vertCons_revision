@@ -78,7 +78,7 @@ muscle_subtype_enrichPlot <- ggplot(muscleSubset, aes(x = MYA, y = enrich)) +
   )
 muscle_subtype_enrichPlot
 
-### Separte plots for smooth muscle and cardiomyocytes ----
+### Separate plots for smooth muscle and cardiomyocytes ----
 # --- plotting function for a single cell type ---
 make_muscle_plot <- function(data, cell_type, plot_title, y_limits, y_breaks) {
   
@@ -160,14 +160,15 @@ muscle_suppPlot <- ggplot(muscle_binom_combNodes, aes(x = MYA, y = enrich)) +
        y = "pCRE Gain Score", 
        shape = paste0("p < ", 0.05)) + 
   theme(plot.title = element_text(hjust = 0.5, face = "bold", size = 12), 
-        legend.position = "none", 
+        legend.position = "bottom", 
         axis.text.y = element_text(size = 15, face = "bold"), 
         axis.text.x = element_text(size = 15, face = "bold")) + 
   facet_wrap(~cellType, 
-             ncol = 1, 
+             ncol = 2, 
              labeller = as_labeller(labels)) 
 muscle_suppPlot
-ggsave("muscle_suppPlot.png", plot = muscle_suppPlot, bg = "transparent", width = 5, height = 11)
+setwd("/Users/haileynapier/Work/VertGenLab/Projects/vertCons/figures/enrichmentLinePlots")
+ggsave("muscle_suppPlot.png", plot = muscle_suppPlot, bg = "transparent", width = 9, height = 5)
 
 ## 2.B Neurons ----
 neuron_binom_combNodes$col <- NA
